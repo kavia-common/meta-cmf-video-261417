@@ -3,6 +3,7 @@ LICENSE  = "Apache-2.0"
 LIC_FILES_CHKSUM = "file://LICENSE;md5=327e572d11c37963726ba0b02d30cf2c"
 
 SRC_URI = "${CMF_GITHUB_ROOT}/rialto;protocol=${CMF_GIT_PROTOCOL};branch=${CMF_GIT_UPDATE_BRANCH}"
+SRC_URI += "file://rialto-compilation-fix.patch;apply=no"
 # 9 Aug 2023 or head
 SRCREV = "${@bb.utils.contains('DISTRO_FEATURES', 'rialto_head', '${AUTOREV}', '4bf6724bacc38ef380e90cddf143fc5ca7e689d4', d)}"
 
@@ -48,6 +49,18 @@ do_rialto_rpi_patches() {
 }
 
 addtask rialto_rpi_patches after do_unpack before do_configure
+
+do_rialto_patches() {
+    cd ${S}
+    if [ -e ${WORKDIR}/rialto-compilation-fix.patch ]; then
+        if [ ! -e patch_applied ]; then
+            bbnote "Patching rialto-compilation-fix.patch"
+            patch -p1 < ${WORKDIR}/rialto-compilation-fix.patch
+            touch patch_applied
+        fi
+    fi
+}
+addtask rialto_patches after do_unpack before do_configure
 
 inherit systemd
 SYSTEMD_PACKAGES = '${@bb.utils.contains("PACKAGECONFIG", "servermanager-sim", "${PN}-servermanager-sim", "", d)}'

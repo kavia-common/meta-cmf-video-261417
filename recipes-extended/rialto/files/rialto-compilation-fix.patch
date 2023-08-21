@@ -1,0 +1,327 @@
+diff --git a/media/server/wrappers/include/OcdmCommon.h b/media/server/wrappers/include/OcdmCommon.h
+index 4dc12db5..0254eeee 100644
+--- a/media/server/wrappers/include/OcdmCommon.h
++++ b/media/server/wrappers/include/OcdmCommon.h
+@@ -28,15 +28,6 @@
+ 
+ namespace firebolt::rialto::server
+ {
+-/**
+- * @brief Convers the OpenCdmError status to a string.
+- *
+- * @param[in] status    : The open cdm error status.
+- *
+- * @retval the string of the status.
+- */
+-std::string openCdmErrorToString(const OpenCDMError &status);
+-
+ /**
+  * @brief Convers the OpenCdmError status to a MediaKeyErrorStatus.
+  *
+diff --git a/media/server/wrappers/source/Ocdm.cpp b/media/server/wrappers/source/Ocdm.cpp
+index cc3c601b..7aa6ac84 100644
+--- a/media/server/wrappers/source/Ocdm.cpp
++++ b/media/server/wrappers/source/Ocdm.cpp
+@@ -70,7 +70,7 @@ MediaKeyErrorStatus Ocdm::isTypeSupported(std::string keySystem)
+     // mimeType is currently ignored by ocdm
+     OpenCDMError status = opencdm_is_type_supported(keySystem.c_str(), "");
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_is_type_supported returned with status %s", openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_is_type_supported returned with status %u", status);
+ 
+     return convertOpenCdmError(status);
+ }
+diff --git a/media/server/wrappers/source/OcdmCommon.cpp b/media/server/wrappers/source/OcdmCommon.cpp
+index 42caf5e2..12aa48d1 100644
+--- a/media/server/wrappers/source/OcdmCommon.cpp
++++ b/media/server/wrappers/source/OcdmCommon.cpp
+@@ -22,66 +22,6 @@
+ 
+ namespace firebolt::rialto::server
+ {
+-std::string openCdmErrorToString(const OpenCDMError &status)
+-{
+-    switch (status)
+-    {
+-    case OpenCDMError::ERROR_NONE:
+-    {
+-        return "ERROR_NONE";
+-    }
+-    case OpenCDMError::ERROR_UNKNOWN:
+-    {
+-        return "ERROR_UNKNOWN";
+-    }
+-    case OpenCDMError::ERROR_MORE_DATA_AVAILBALE:
+-    {
+-        return "ERROR_MORE_DATA_AVAILBALE";
+-    }
+-    case OpenCDMError::ERROR_INVALID_ACCESSOR:
+-    {
+-        return "ERROR_INVALID_ACCESSOR";
+-    }
+-    case OpenCDMError::ERROR_KEYSYSTEM_NOT_SUPPORTED:
+-    {
+-        return "ERROR_KEYSYSTEM_NOT_SUPPORTED";
+-    }
+-    case OpenCDMError::ERROR_INVALID_SESSION:
+-    {
+-        return "ERROR_INVALID_SESSION";
+-    }
+-    case OpenCDMError::ERROR_INVALID_DECRYPT_BUFFER:
+-    {
+-        return "ERROR_INVALID_DECRYPT_BUFFER";
+-    }
+-    case OpenCDMError::ERROR_OUT_OF_MEMORY:
+-    {
+-        return "ERROR_OUT_OF_MEMORY";
+-    }
+-    case OpenCDMError::ERROR_FAIL:
+-    {
+-        return "ERROR_FAIL";
+-    }
+-    case OpenCDMError::ERROR_INVALID_ARG:
+-    {
+-        return "ERROR_INVALID_ARG";
+-    }
+-    case OpenCDMError::ERROR_SERVER_INTERNAL_ERROR:
+-    {
+-        return "ERROR_SERVER_INTERNAL_ERROR";
+-    }
+-    case OpenCDMError::ERROR_SERVER_INVALID_MESSAGE:
+-    {
+-        return "ERROR_SERVER_INVALID_MESSAGE";
+-    }
+-    case OpenCDMError::ERROR_SERVER_SERVICE_SPECIFIC:
+-    {
+-        return "ERROR_SERVER_SERVICE_SPECIFIC";
+-    }
+-    }
+-    return "UNKNOWN";
+-}
+-
+ firebolt::rialto::MediaKeyErrorStatus convertOpenCdmError(const OpenCDMError &status)
+ {
+     switch (status)
+@@ -98,16 +38,6 @@ firebolt::rialto::MediaKeyErrorStatus convertOpenCdmError(const OpenCDMError &st
+     {
+         return firebolt::rialto::MediaKeyErrorStatus::NOT_SUPPORTED;
+     }
+-    case OpenCDMError::ERROR_UNKNOWN:
+-    case OpenCDMError::ERROR_MORE_DATA_AVAILBALE:
+-    case OpenCDMError::ERROR_INVALID_ACCESSOR:
+-    case OpenCDMError::ERROR_INVALID_DECRYPT_BUFFER:
+-    case OpenCDMError::ERROR_OUT_OF_MEMORY:
+-    case OpenCDMError::ERROR_FAIL:
+-    case OpenCDMError::ERROR_INVALID_ARG:
+-    case OpenCDMError::ERROR_SERVER_INTERNAL_ERROR:
+-    case OpenCDMError::ERROR_SERVER_INVALID_MESSAGE:
+-    case OpenCDMError::ERROR_SERVER_SERVICE_SPECIFIC:
+     default:
+     {
+         return firebolt::rialto::MediaKeyErrorStatus::FAIL;
+diff --git a/media/server/wrappers/source/OcdmSession.cpp b/media/server/wrappers/source/OcdmSession.cpp
+index d7250b4a..2a323235 100644
+--- a/media/server/wrappers/source/OcdmSession.cpp
++++ b/media/server/wrappers/source/OcdmSession.cpp
+@@ -142,7 +142,7 @@ MediaKeyErrorStatus OcdmSession::constructSession(KeySessionType sessionType, In
+                                                     convertInitDataType(initDataType), initData, initDataSize, nullptr,
+                                                     0, &m_ocdmCallbacks, this, &m_session);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_construct_session returned with status %s", openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_construct_session returned with status %u", status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -158,8 +158,8 @@ MediaKeyErrorStatus OcdmSession::getChallengeData(bool isLDL, uint8_t *challenge
+     OpenCDMError status =
+         opencdm_session_get_challenge_data(m_session, challenge, challengeSize, static_cast<uint32_t>(isLDL));
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_session_get_challenge_data returned with status %s",
+-                           openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_session_get_challenge_data returned with status %u",
++                           status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -175,8 +175,8 @@ MediaKeyErrorStatus OcdmSession::storeLicenseData(const uint8_t challenge[], uin
+     // Rialto does not support secureStop
+     OpenCDMError status = opencdm_session_store_license_data(m_session, challenge, challengeSize, nullptr);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_session_store_license_data returned with status %s",
+-                           openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_session_store_license_data returned with status %u",
++                           status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -191,7 +191,7 @@ MediaKeyErrorStatus OcdmSession::load()
+ 
+     OpenCDMError status = opencdm_session_load(m_session);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_session_load returned with status %s", openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_session_load returned with status %u", status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -206,7 +206,7 @@ MediaKeyErrorStatus OcdmSession::update(const uint8_t response[], uint32_t respo
+ 
+     OpenCDMError status = opencdm_session_update(m_session, response, responseSize);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_session_update returned with status %s", openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_session_update returned with status %u", status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -222,8 +222,8 @@ MediaKeyErrorStatus OcdmSession::decryptBuffer(GstBuffer *encrypted, GstCaps *ca
+ #ifdef RIALTO_ENABLE_DECRYPT_BUFFER
+     OpenCDMError status = opencdm_gstreamer_session_decrypt_buffer(m_session, encrypted, caps);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_gstreamer_session_decrypt_buffer returned with status %s",
+-                           openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_gstreamer_session_decrypt_buffer returned with status %u",
++                           status);
+ 
+     return convertOpenCdmError(status);
+ #else
+@@ -256,8 +256,8 @@ MediaKeyErrorStatus OcdmSession::decrypt(GstBuffer *encrypted, GstBuffer *subSam
+                                                    initWithLast15);
+     }
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_gstreamer_session_decrypt returned with status %s",
+-                           openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_gstreamer_session_decrypt returned with status %u",
++                           status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -272,7 +272,7 @@ MediaKeyErrorStatus OcdmSession::remove()
+ 
+     OpenCDMError status = opencdm_session_remove(m_session);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_session_remove returned with status %s", openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_session_remove returned with status %u", status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -287,7 +287,7 @@ MediaKeyErrorStatus OcdmSession::close()
+ 
+     OpenCDMError status = opencdm_session_close(m_session);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_session_close returned with status %s", openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_session_close returned with status %u", status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -302,8 +302,8 @@ MediaKeyErrorStatus OcdmSession::cancelChallengeData()
+ 
+     OpenCDMError status = opencdm_session_cancel_challenge_data(m_session);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_session_cancel_challenge_data returned with status %s",
+-                           openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_session_cancel_challenge_data returned with status %u",
++                           status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -318,8 +318,8 @@ MediaKeyErrorStatus OcdmSession::cleanDecryptContext()
+ 
+     OpenCDMError status = opencdm_session_clean_decrypt_context(m_session);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_session_clean_decrypt_context returned with status %s",
+-                           openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_session_clean_decrypt_context returned with status %u",
++                           status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -334,7 +334,7 @@ MediaKeyErrorStatus OcdmSession::destructSession()
+ 
+     OpenCDMError status = opencdm_destruct_session(m_session);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_destruct_session returned with status %s", openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_destruct_session returned with status %u", status);
+ 
+     return convertOpenCdmError(status);
+ }
+diff --git a/media/server/wrappers/source/OcdmSystem.cpp b/media/server/wrappers/source/OcdmSystem.cpp
+index d39ca525..e4afaf42 100644
+--- a/media/server/wrappers/source/OcdmSystem.cpp
++++ b/media/server/wrappers/source/OcdmSystem.cpp
+@@ -72,7 +72,7 @@ OcdmSystem::~OcdmSystem()
+     OpenCDMError status = opencdm_destruct_system(m_systemHandle);
+     if (ERROR_NONE != status)
+     {
+-        RIALTO_SERVER_LOG_ERROR("Failed to destroy the system, reason %s", openCdmErrorToString(status).c_str());
++        RIALTO_SERVER_LOG_ERROR("Failed to destroy the system, reason %u", status);
+     }
+ }
+ 
+@@ -82,7 +82,7 @@ MediaKeyErrorStatus OcdmSystem::getVersion(std::string &version)
+     OpenCDMError status = opencdm_system_get_version(m_systemHandle, versionBuffer);
+     version = versionBuffer;
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_system_get_version returned with status %s", openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_system_get_version returned with status %u", status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -91,8 +91,8 @@ MediaKeyErrorStatus OcdmSystem::getLdlSessionsLimit(uint32_t *ldlLimit)
+ {
+     OpenCDMError status = opencdm_system_ext_get_ldl_session_limit(m_systemHandle, ldlLimit);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_system_ext_get_ldl_session_limit returned with status %s",
+-                           openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_system_ext_get_ldl_session_limit returned with status %u",
++                           status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -101,7 +101,7 @@ MediaKeyErrorStatus OcdmSystem::deleteKeyStore()
+ {
+     OpenCDMError status = opencdm_delete_key_store(m_systemHandle);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_delete_key_store returned with status %s", openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_delete_key_store returned with status %u", status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -110,7 +110,7 @@ MediaKeyErrorStatus OcdmSystem::deleteSecureStore()
+ {
+     OpenCDMError status = opencdm_delete_secure_store(m_systemHandle);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_delete_secure_store returned with status %s", openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_delete_secure_store returned with status %u", status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -119,8 +119,8 @@ MediaKeyErrorStatus OcdmSystem::getKeyStoreHash(uint8_t keyStoreHash[], uint32_t
+ {
+     OpenCDMError status = opencdm_get_key_store_hash_ext(m_systemHandle, keyStoreHash, keyStoreHashLength);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_get_key_store_hash_ext returned with status %s",
+-                           openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_get_key_store_hash_ext returned with status %u",
++                           status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -129,8 +129,8 @@ MediaKeyErrorStatus OcdmSystem::getSecureStoreHash(uint8_t secureStoreHash[], ui
+ {
+     OpenCDMError status = opencdm_get_secure_store_hash_ext(m_systemHandle, secureStoreHash, secureStoreHashLength);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_get_secure_store_hash_ext returned with status %s",
+-                           openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_get_secure_store_hash_ext returned with status %u",
++                           status);
+ 
+     return convertOpenCdmError(status);
+ }
+@@ -139,7 +139,7 @@ MediaKeyErrorStatus OcdmSystem::getDrmTime(uint64_t *time)
+ {
+     OpenCDMError status = opencdm_system_get_drm_time(m_systemHandle, time);
+ 
+-    RIALTO_SERVER_LOG_INFO("opencdm_system_get_drm_time returned with status %s", openCdmErrorToString(status).c_str());
++    RIALTO_SERVER_LOG_INFO("opencdm_system_get_drm_time returned with status %u", status);
+ 
+     return convertOpenCdmError(status);
+ }

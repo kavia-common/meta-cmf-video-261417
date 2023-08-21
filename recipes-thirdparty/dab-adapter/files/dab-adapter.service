@@ -1,0 +1,20 @@
+[Unit]
+Description=DAB <-> RDK adapter
+Documentation=https://getdab.org/
+Wants=mosquitto.service
+After=mosquitto.service
+ConditionPathExists=/run/dab-enable
+
+[Service]
+Type=simple
+Restart=always
+# time to sleep before restarting a service
+RestartSec=5s
+ExecStart=/usr/bin/dab-adapter --retire true
+
+StandardOutput=syslog
+StandardError=syslog
+SyslogIdentifier=dab-adapter
+
+[Install]
+WantedBy=multi-user.target

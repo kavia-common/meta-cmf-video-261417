@@ -32,5 +32,5 @@ addtask tr69hostif_patches after do_unpack do_patch before do_configure
 
 do_install_append () {
    install -m 0755 ${WORKDIR}/community_defaults.json  ${D}${sysconfdir}/partners_defaults.json
-   sed -i 's|"ServerIP":.*|"ServerIP": "http://54.148.37.189:8080",|g' ${D}${sysconfdir}/webpa_cfg.json
+   sed -i 's|"ServerIP":.*|"ServerIP": "http://52.88.248.43:8080",|g' ${D}${sysconfdir}/webpa_cfg.json
 }

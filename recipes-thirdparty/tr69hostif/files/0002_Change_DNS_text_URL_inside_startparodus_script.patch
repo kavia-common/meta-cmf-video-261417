@@ -7,7 +7,7 @@ Index: git/src/hostif/parodusClient/startParodus.sh
  DNS_TEXT_URL=$(tr181 -g Device.X_RDK_WebPA_DNSText.URL 2>&1)
  if [ -z "$DNS_TEXT_URL" ]; then
 -   DNS_TEXT_URL="fabric.xmidt.comcast.net"
-+   DNS_TEXT_URL="http://54.148.37.189:8080"
++   DNS_TEXT_URL="http://52.88.248.43:8080"
  fi
  TOKEN_SERVER_URL=$(tr181 -g Device.X_RDK_WebPA_TokenServer.URL 2>&1)
  if [ -z "$TOKEN_SERVER_URL" ]; then

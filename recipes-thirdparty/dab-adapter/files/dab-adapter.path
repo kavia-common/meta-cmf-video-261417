@@ -1,0 +1,11 @@
+[Unit]
+Description=DAB <-> RDK adapter Path Activator
+DefaultDependencies=false
+OnFailure=path-fail-notifier@%n.service
+
+[Path]
+PathExists=/run/dab-enable
+Unit=dab-adapter.service
+
+[Install]
+WantedBy=multi-user.target

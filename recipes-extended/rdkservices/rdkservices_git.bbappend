@@ -5,13 +5,10 @@ SRC_URI += " git://github.com/rdkcentral/rdkservices.git;protocol=https;branch=m
 SRC_URI += " file://0001-RDKCOM-2201-RDKService-plugin-config-configurable.patch"
 SRC_URI += " file://warehouse-rdkservices.patch"
 SRC_URI += " ${@bb.utils.contains('DISTRO_FEATURES', 'tinyrdk', ' file://0002-Listen-to-keyevents.patch','', d)}"
-SRC_URI += " file://0003_Enabling_cobalt_notlaunching_incontainer_mode_fix.patch"
 SRC_URI += " file://0003-Update-WebKitBrowser-useragent-deails-in-system-plugin-platformcapsdata-file.patch"
-SRC_URI += " file://0006_DeviceType_Changes.patch"
-SRC_URI += " file://0007-Added-Enabled-state-for-Wifi-if-we-execute-setEnable-api-from-Wifi-plugin-and-added-persist-param-for-setEnabled.patch"
-SRC_URI += " file://0007-Hdmicecsink-osdname-update.patch"
 SRC_URI += "${@bb.utils.contains('DISTRO_FEATURES', 'external-cas', 'https://patch-diff.githubusercontent.com/raw/rdkcentral/rdkservices/pull/4275.patch;name=4275_patch', '', d)}"
 SRC_URI[4275_patch.sha256sum] = "412e145780a3a3e996aad3d23540c386d824372b432b2a6847c32fbb2a542a68"
+SRC_URI += " file://0006-HdmiCec_2-add-conf-in.patch"
 
 inherit coverity
 #Common package config for all accelerator and rpi devices
@@ -21,7 +18,7 @@ PACKAGECONFIG_remove =  " \
 			"
 
 PACKAGECONFIG_append =  " ${@bb.utils.contains('DISTRO_FEATURES', 'wifi',              ' wifimanager', ' ', d)} "
-PACKAGECONFIG_append =  " deviceinfo playerinfo displayinfo usbaccess"
+PACKAGECONFIG_append =  " deviceinfo playerinfo displayinfo usbaccess communitydevicetype"
 
 DISPLAYSETTINGS_AUTOSTART       ?= "true"
 DISPLAYSETTINGS_PRECONDITIONS   ?= ""
@@ -44,6 +41,9 @@ PACKAGECONFIG[systemservices]       = "-DPLUGIN_SYSTEMSERVICES=ON \
                                        -DPLUGIN_SYSTEM_PRECONDITIONS_EXTRA="${SYSTEM_PRECONDITIONS}" \
                                        , -DPLUGIN_SYSTEMSERVICES=OFF \
                                        , ${PLUGIN_SYSTEM_DEPENDS}, ${PLUGIN_SYSTEM_RDEPENDS}"
+
+PACKAGECONFIG[systemservices_thermalprotection] = "-DBUILD_ENABLE_THERMAL_PROTECTION=ON,,,"
+
 PACKAGECONFIG[rdkservicestest]      = "-DRDK_SERVICES_TEST=ON,,gtest"
 
 PACKAGECONFIG_append = " ${@bb.utils.contains('DISTRO_FEATURES', 'enable-rdkv-bt-voice', 'voiceremotecontrol', '', d)} "
@@ -54,6 +54,7 @@ PACKAGECONFIG_append = " ${@bb.utils.contains('DISTRO_FEATURES', 'rialto', 'rial
 
 PACKAGECONFIG_remove = "${@bb.utils.contains('DISTRO_FEATURES', 'ctrlm', '', 'remotecontrol', d)}"
 
+PACKAGECONFIG[communitydevicetype] = "-DENABLE_COMMUNITY_DEVICE_TYPE=ON, -DENABLE_COMMUNITY_DEVICE_TYPE=OFF, ,"
 EXTRA_OECMAKE += " \
     -DPLUGIN_SYSTEMSERVICE_STARTUPORDER=2 \
     "

@@ -1,0 +1,2459 @@
+diff --git a/include/ctrlm_hal_ble.h b/include/ctrlm_hal_ble.h
+index 66fef48..319b542 100644
+--- a/include/ctrlm_hal_ble.h
++++ b/include/ctrlm_hal_ble.h
+@@ -138,7 +138,7 @@ typedef struct {
+ } ctrlm_hal_ble_rcu_data_t;
+ 
+ typedef struct {
+-   ctrlm_ble_state_t             state;
++   ctrlm_rf_pair_state_t         state;
+    ctrlm_ir_state_t              ir_state;
+    bool                          is_pairing;
+    int                           pairing_code;
+diff --git a/include/ctrlm_ipc.h b/include/ctrlm_ipc.h
+index 038deab..fce044c 100644
+--- a/include/ctrlm_ipc.h
++++ b/include/ctrlm_ipc.h
+@@ -211,11 +211,11 @@
+ #define CTRLM_CHIME_VOLUME_LEN                    (1)
+ #define CTRLM_IR_COMMAND_REPEATS_LEN              (1)
+ 
+-#define CTRLM_MAX_NUM_REMOTES             (4)
+-#define CTRLM_IEEE_ADDR_LEN               (18)
+-#define CTRLM_MAX_PARAM_STR_LEN           (64)
+-#define CTRLM_MAX_IRDB_RESPONSE_STR_LEN   (10240)
+-#define CTRLM_MAX_TIME_STR_LEN            (20)
++#define CTRLM_MAX_NUM_REMOTES               (4)
++#define CTRLM_IEEE_ADDR_LEN                 (18)
++#define CTRLM_MAX_PARAM_STR_LEN             (64)
++#define CTRLM_MAIN_IARM_CALL_RESULT_LEN_MAX (10240)
++#define CTRLM_MAX_TIME_STR_LEN              (20)
+ 
+ #define CTRLM_WAKEUP_CONFIG_LIST_MAX_SIZE (256)
+ 
+@@ -397,14 +397,14 @@ typedef enum {
+ } ctrlm_ir_device_type_t;
+ 
+ typedef enum {
+-   CTRLM_BLE_STATE_INITIALIZING = 0,        // starting up, no paired remotes
+-   CTRLM_BLE_STATE_IDLE,                    // no activity
+-   CTRLM_BLE_STATE_SEARCHING,               // device is searching for RCUs
+-   CTRLM_BLE_STATE_PAIRING,                 // device is pairing to an RCU
+-   CTRLM_BLE_STATE_COMPLETE,                // device successfully paired to an RCU
+-   CTRLM_BLE_STATE_FAILED,                  // device failed to find or pair to an RCU
+-   CTRLM_BLE_STATE_UNKNOWN                  // unknown status
+-} ctrlm_ble_state_t;
++   CTRLM_RF_PAIR_STATE_INITIALIZING = 0,        // starting up, no paired remotes
++   CTRLM_RF_PAIR_STATE_IDLE,                    // no activity
++   CTRLM_RF_PAIR_STATE_SEARCHING,               // device is searching for RCUs
++   CTRLM_RF_PAIR_STATE_PAIRING,                 // device is pairing to an RCU
++   CTRLM_RF_PAIR_STATE_COMPLETE,                // device successfully paired to an RCU
++   CTRLM_RF_PAIR_STATE_FAILED,                  // device failed to find or pair to an RCU
++   CTRLM_RF_PAIR_STATE_UNKNOWN                  // unknown status
++} ctrlm_rf_pair_state_t;
+ 
+ typedef enum {
+    CTRLM_IR_STATE_IDLE = 0,                // no activity
+@@ -730,13 +730,13 @@ typedef struct {
+ 
+ // This struct is used for the event (CTRLM_RCU_IARM_EVENT_RCU_STATUS) and get (CTRLM_MAIN_IARM_CALL_GET_RCU_STATUS)
+ typedef struct {
+-   unsigned char              api_revision;                    ///< Revision of this API
+-   ctrlm_network_id_t         network_id;                      ///< IN - Identifier of network
+-   ctrlm_ble_state_t          status;
+-   ctrlm_ir_state_t           ir_state;
+-   int                        num_remotes;
+-   ctrlm_rcu_data_t           remotes[CTRLM_MAX_NUM_REMOTES];
+-   ctrlm_iarm_call_result_t   result;
++   unsigned char            api_revision;                    ///< Revision of this API
++   ctrlm_network_id_t       network_id;                      ///< IN - Identifier of network
++   ctrlm_rf_pair_state_t    status;
++   ctrlm_ir_state_t         ir_state;
++   int                      num_remotes;
++   ctrlm_rcu_data_t         remotes[CTRLM_MAX_NUM_REMOTES];
++   ctrlm_iarm_call_result_t result;
+ } ctrlm_iarm_RcuStatus_params_t;
+ 
+ typedef struct {
+@@ -761,67 +761,6 @@ typedef struct {
+    ctrlm_iarm_call_result_t result;                            ///< OUT - return code of the operation
+ } ctrlm_iarm_call_FindMyRemote_params_t;
+ 
+-typedef struct {
+-   unsigned char            api_revision;                               ///< Revision of this API
+-   ctrlm_network_id_t       network_id;                                 ///< IN - Identifier of network
+-   ctrlm_ir_device_type_t   type;                                       ///< IN - device type, e.g. TV or AVR
+-   char                     manufacturer[CTRLM_MAX_PARAM_STR_LEN];      ///< IN - complete manufacturer name
+-   char                     model[CTRLM_MAX_PARAM_STR_LEN];             ///< IN - optional model
+-   char                     response[CTRLM_MAX_IRDB_RESPONSE_STR_LEN];  ///< OUT - list of IR 5 digit codes matching input manufacturer and model. Formatted in JSON
+-   ctrlm_iarm_call_result_t result;                                     ///< OUT - return code of the operation
+-} ctrlm_iarm_call_IRCodes_params_t;
+-
+-typedef struct {
+-   unsigned char            api_revision;                               ///< Revision of this API
+-   ctrlm_network_id_t       network_id;                                 ///< IN - Identifier of network
+-   ctrlm_ir_device_type_t   type;                                       ///< IN - device type, e.g. TV or AVR
+-   char                     manufacturer[CTRLM_MAX_PARAM_STR_LEN];      ///< IN - partial manufacturer search string, search matches from start of word only, case insensitive
+-   char                     response[CTRLM_MAX_IRDB_RESPONSE_STR_LEN];  ///< OUT - list manufacturers present in IR database matching input search string. Formatted in JSON
+-   ctrlm_iarm_call_result_t result;                                     ///< OUT - return code of the operation
+-} ctrlm_iarm_call_IRManufacturers_params_t;
+-
+-typedef struct {
+-   unsigned char            api_revision;                               ///< Revision of this API
+-   ctrlm_network_id_t       network_id;                                 ///< IN - Identifier of network
+-   ctrlm_ir_device_type_t   type;                                       ///< IN - device type, e.g. TV or AVR
+-   char                     manufacturer[CTRLM_MAX_PARAM_STR_LEN];      ///< IN - complete manufacturer name
+-   char                     model[CTRLM_MAX_PARAM_STR_LEN];             ///< IN - partial model search string, search matches from start of word only, case insensitive
+-   char                     response[CTRLM_MAX_IRDB_RESPONSE_STR_LEN];  ///< OUT - list models present in IR database matching input manufacturer name and search string. Formatted in JSON
+-   ctrlm_iarm_call_result_t result;                                     ///< OUT - return code of the operation
+-} ctrlm_iarm_call_IRModels_params_t;
+-
+-typedef struct {
+-   unsigned char            api_revision;                               ///< Revision of this API
+-   ctrlm_network_id_t       network_id;                                 ///< IN - Identifier of network
+-   char                     response[CTRLM_MAX_IRDB_RESPONSE_STR_LEN];  ///< OUT - list of IR codes matching connected devices. Formatted in JSON
+-   ctrlm_iarm_call_result_t result;                                     ///< OUT - return code of the operation
+-} ctrlm_iarm_call_IRAutoLookup_params_t;
+-
+-typedef struct {
+-   unsigned char            api_revision;                               ///< Revision of this API
+-   ctrlm_network_id_t       network_id;                                 ///< IN - Identifier of network
+-   ctrlm_controller_id_t    controller_id;                              ///< IN - Identifier of the controller
+-   ctrlm_ir_device_type_t   type;                                       ///< IN - device type, e.g. TV or AVR
+-   char                     code[CTRLM_MAX_PARAM_STR_LEN];              ///< IN - code set to use
+-   char                     response[CTRLM_MAX_IRDB_RESPONSE_STR_LEN];  ///< OUT - result of the operation. Formatted in JSON
+-   ctrlm_iarm_call_result_t result;                                     ///< OUT - return code of the operation
+-} ctrlm_iarm_call_IRSetCode_params_t;
+-
+-typedef struct {
+-   unsigned char            api_revision;                               ///< Revision of this API
+-   ctrlm_network_id_t       network_id;                                 ///< IN - Identifier of network
+-   ctrlm_controller_id_t    controller_id;                              ///< IN - Identifier of the controller
+-   char                     response[CTRLM_MAX_IRDB_RESPONSE_STR_LEN];  ///< OUT - result of the operation. Formatted in JSON
+-   ctrlm_iarm_call_result_t result;                                     ///< OUT - return code of the operation
+-} ctrlm_iarm_call_IRClear_params_t;
+-
+-typedef struct {
+-   unsigned char            api_revision;                               ///< Revision of this API
+-   ctrlm_network_id_t       network_id;                                 ///< IN - Identifier of network
+-   char                     response[CTRLM_MAX_IRDB_RESPONSE_STR_LEN];  ///< OUT - result of the operation. Formatted in JSON
+-   ctrlm_iarm_call_result_t result;                                     ///< OUT - return code of the operation
+-} ctrlm_iarm_call_initialize_irdb_params_t;
+-
+ typedef struct {
+    unsigned char                 api_revision;
+    ctrlm_network_id_t            network_id;
+@@ -857,6 +796,17 @@ typedef struct {
+    ctrlm_power_state_t new_state;
+ } ctrlm_main_iarm_call_power_state_change_t;
+ 
++typedef struct {
++   unsigned char api_revision;
++   char          result[CTRLM_MAIN_IARM_CALL_RESULT_LEN_MAX];
++   char          payload[];
++} ctrlm_main_iarm_call_json_t;
++
++typedef struct {
++   unsigned char api_revision;
++   char          payload[];
++} ctrlm_main_iarm_event_json_t;
++
+ /// @}
+ 
+ /// @addtogroup CTRLM_IPC_MAIN_EVENTS Events
+diff --git a/include/ctrlm_ipc_ble.h b/include/ctrlm_ipc_ble.h
+index 80787a7..c3d84c5 100644
+--- a/include/ctrlm_ipc_ble.h
++++ b/include/ctrlm_ipc_ble.h
+@@ -21,7 +21,6 @@
+ #define _CTRLM_IPC_BTREMOTE_H_
+ 
+ #include "ctrlm_ipc.h"
+-#include "ctrlm_irdb.h"
+ 
+ // Something similar to this is needed to check and ensure all code using the API gets compiled together - both calls and events
+ // It is this value that gets passed in the "api_revision" member (by the caller for bus calls, or by ControlMgr for events sent)
+@@ -115,7 +114,7 @@ typedef struct {
+    unsigned char                 api_revision;
+    ctrlm_network_id_t            network_id;
+    ctrlm_controller_id_t         controller_id;
+-   ctrlm_irdb_vendor_t           irdbs_supported[CTRLM_BLE_MAX_IRDBS_SUPPORTED];
++   uint8_t                       irdbs_supported[CTRLM_BLE_MAX_IRDBS_SUPPORTED];
+    int                           num_irdbs_supported;
+    ctrlm_iarm_call_result_t      result;
+ } ctrlm_iarm_call_IrProtocol_params_t;
+diff --git a/src/Makefile.am b/src/Makefile.am
+index b7f2c38..f2dff1a 100644
+--- a/src/Makefile.am
++++ b/src/Makefile.am
+@@ -37,7 +37,8 @@ AM_CPPFLAGS = -I$(top_srcdir)/                     \
+               -I$(top_srcdir)/src/thunder/         \
+               -I$(top_srcdir)/src/thunder/helpers  \
+               -I$(top_srcdir)/src/thunder/plugins  \
+-              -I$(top_srcdir)/src/telemetry
++              -I$(top_srcdir)/src/telemetry        \
++              -I$(top_srcdir)/src/ipc
+ 
+ AM_LDFLAGS = -larchive
+ 
+@@ -78,7 +79,9 @@ controlMgr_SOURCES = ctrlm_main.cpp                           \
+                      json_config.cpp                          \
+                      irdb/ctrlm_irdb.cpp                      \
+                      irdb/ctrlm_irdb_stub.cpp                 \
+-                     irdb/ipc/ctrlm_irdb_ipc_iarm_thunder.cpp
++                     irdb/ipc/ctrlm_irdb_ipc_iarm_thunder.cpp \
++                     ipc/ctrlm_rcp_ipc_iarm_thunder.cpp      \
++                     ipc/ctrlm_ipc_iarm.cpp
+ 
+ if PLATFORM_STB
+ AM_CPPFLAGS += -DPLATFORM_STB
+diff --git a/src/ble/ctrlm_ble_iarm.cpp b/src/ble/ctrlm_ble_iarm.cpp
+index 73d6321..9afe737 100644
+--- a/src/ble/ctrlm_ble_iarm.cpp
++++ b/src/ble/ctrlm_ble_iarm.cpp
+@@ -29,7 +29,6 @@ static IARM_Result_t ctrlm_main_iarm_call_get_rcu_unpair_reason(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_get_rcu_reboot_reason(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_get_rcu_last_wakeup_key(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_send_rcu_action(void *arg);
+-static IARM_Result_t ctrlm_main_iarm_call_write_rcu_wakeup_config(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_get_ir_protocol_support(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_set_ir_protocol_control(void *arg);
+ 
+@@ -46,7 +45,6 @@ ctrlm_ble_iarm_call_t ctrlm_ble_iarm_calls[] = {
+    {CTRLM_BLE_IARM_CALL_GET_RCU_REBOOT_REASON,               ctrlm_main_iarm_call_get_rcu_reboot_reason},
+    {CTRLM_BLE_IARM_CALL_GET_LAST_WAKEUP_KEY,                 ctrlm_main_iarm_call_get_rcu_last_wakeup_key},
+    {CTRLM_BLE_IARM_CALL_SEND_RCU_ACTION,                     ctrlm_main_iarm_call_send_rcu_action},
+-   {CTRLM_MAIN_IARM_CALL_WRITE_RCU_WAKEUP_CONFIG,            ctrlm_main_iarm_call_write_rcu_wakeup_config},
+    {CTRLM_BLE_IARM_CALL_GET_IR_PROTOCOL_SUPPORT,             ctrlm_main_iarm_call_get_ir_protocol_support},
+    {CTRLM_BLE_IARM_CALL_SET_IR_PROTOCOL_CONTROL,             ctrlm_main_iarm_call_set_ir_protocol_control},
+ };
+@@ -284,40 +282,6 @@ IARM_Result_t ctrlm_main_iarm_call_send_rcu_action(void *arg) {
+    return(IARM_RESULT_SUCCESS);
+ }
+ 
+-IARM_Result_t ctrlm_main_iarm_call_write_rcu_wakeup_config(void *arg) {
+-   LOG_INFO("%s: Enter...\n", __PRETTY_FUNCTION__);
+-   ctrlm_iarm_call_WriteRcuWakeupConfig_params_t *params = (ctrlm_iarm_call_WriteRcuWakeupConfig_params_t *)arg;
+-
+-   if(0 == g_atomic_int_get(&running)) {
+-      LOG_ERROR("%s: IARM Call received when IARM component in stopped/terminated state, reply with ERROR\n", __FUNCTION__);
+-      return(IARM_RESULT_INVALID_STATE);
+-   }
+-   if(params == NULL) {
+-      LOG_ERROR("%s: NULL parameter\n", __FUNCTION__);
+-      return(IARM_RESULT_INVALID_PARAM);
+-   }
+-   LOG_DEBUG("%s: params->network_id = <%d>\n", __FUNCTION__, params->network_id);
+-
+-   // Signal completion of the operation
+-   sem_t semaphore;
+-   sem_init(&semaphore, 0, 0);
+-
+-   // Allocate a message and send it to Control Manager's queue
+-   ctrlm_main_queue_msg_write_advertising_config_t msg;
+-   errno_t safec_rc = memset_s(&msg, sizeof(msg), 0, sizeof(msg));
+-   ERR_CHK(safec_rc);
+-   msg.params            = params;
+-   msg.params->result    = CTRLM_IARM_CALL_RESULT_ERROR;
+-   msg.semaphore         = &semaphore;
+-
+-   ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_ble_t::req_process_write_rcu_wakeup_config, &msg, sizeof(msg), NULL, params->network_id);
+-
+-   // Wait for the result semaphore to be signaled
+-   sem_wait(&semaphore);
+-   sem_destroy(&semaphore);
+-   return(IARM_RESULT_SUCCESS);
+-}
+-
+ IARM_Result_t ctrlm_main_iarm_call_get_ir_protocol_support(void *arg) {
+    LOG_INFO("%s: Enter...\n", __PRETTY_FUNCTION__);
+    ctrlm_iarm_call_IrProtocol_params_t *params = (ctrlm_iarm_call_IrProtocol_params_t *)arg;
+diff --git a/src/ble/ctrlm_ble_network.cpp b/src/ble/ctrlm_ble_network.cpp
+index 4ced524..5785496 100644
+--- a/src/ble/ctrlm_ble_network.cpp
++++ b/src/ble/ctrlm_ble_network.cpp
+@@ -154,7 +154,7 @@ ctrlm_obj_network_ble_t::ctrlm_obj_network_ble_t(ctrlm_network_type_t type, ctrl
+    version_                     = "unknown";
+    init_result_                 = CTRLM_HAL_RESULT_ERROR;
+    ready_                       = false;
+-   state_                       = CTRLM_BLE_STATE_INITIALIZING;
++   state_                       = CTRLM_RF_PAIR_STATE_INITIALIZING;
+    ir_state_                    = CTRLM_IR_STATE_IDLE;
+    upgrade_in_progress_         = false;
+    unpair_on_remote_request_    = true;
+@@ -294,7 +294,7 @@ void ctrlm_obj_network_ble_t::hal_init_confirm(ctrlm_hal_ble_cfm_init_params_t p
+ 
+    init_result_           = params.result;
+    version_               = params.version;
+-   state_                 = CTRLM_BLE_STATE_IDLE;
++   state_                 = CTRLM_RF_PAIR_STATE_IDLE;
+ 
+    hal_api_start_threads_              = params.start_threads;
+    hal_api_get_devices_                = params.get_devices;
+@@ -778,7 +778,7 @@ void ctrlm_obj_network_ble_t::req_process_set_ir_protocol_control(void *data, in
+          params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();
+          params.num_irdbs_supported = dqm->params->num_irdbs_supported;
+          for (int i = 0; i < params.num_irdbs_supported; i++) {
+-            params.irdbs_supported[i] = dqm->params->irdbs_supported[i];
++            params.irdbs_supported[i] = (ctrlm_irdb_vendor_t) dqm->params->irdbs_supported[i];
+          }
+ 
+          if (hal_api_set_ir_protocol_control_) {
+@@ -1697,6 +1697,7 @@ void ctrlm_obj_network_ble_t::populate_rcu_status_message(ctrlm_iarm_RcuStatus_p
+    LOG_DEBUG("%s, Enter...\n", __PRETTY_FUNCTION__);
+ 
+    msg->api_revision  = CTRLM_BLE_IARM_BUS_API_REVISION;
++   msg->network_id = network_id_get();
+    msg->status = state_;
+    msg->ir_state = ir_state_;
+ 
+@@ -1740,10 +1741,9 @@ void ctrlm_obj_network_ble_t::iarm_event_rcu_status() {
+    populate_rcu_status_message(&msg);
+    msg.api_revision = CTRLM_BLE_IARM_BUS_API_REVISION;
+ 
+-   LOG_INFO("%s: broadcasting IARM message BLE RCU Status....\n", __FUNCTION__);
+-   IARM_Result_t result = IARM_Bus_BroadcastEvent(CTRLM_MAIN_IARM_BUS_NAME, CTRLM_RCU_IARM_EVENT_RCU_STATUS, &msg, sizeof(msg));
+-   if(IARM_RESULT_SUCCESS != result) {
+-      LOG_ERROR("%s: IARM Bus Error!\n", __FUNCTION__);
++   XLOGD_INFO("Broadcasting IARM message BLE RCU Status....");
++   if (!rcp_ipc_->on_status(msg)) {
++       XLOGD_ERROR("Error broadcasting IARM message");
+    }
+ }
+ 
+@@ -2234,9 +2234,9 @@ void ctrlm_obj_network_ble_t::printStatus() {
+    for(auto it = controllers_.begin(); it != controllers_.end(); it++) {
+       it->second->print_status();
+    }
+-   LOG_INFO("%s: BLE Network Status:    <%s>\n", __FUNCTION__, ctrlm_ble_utils_RcuStateToString(state_));
+-   XLOGD_TELEMETRY("%s: IR Programming Status: <%s>\n", __FUNCTION__, ctrlm_ir_state_str(ir_state_));
+-   LOG_WARN("%s: <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<\n", __FUNCTION__);
++   XLOGD_INFO("BLE Network Status:    <%s>", ctrlm_rf_pair_state_str(state_));
++   XLOGD_TELEMETRY("IR Programming Status: <%s>", ctrlm_ir_state_str(ir_state_));
++   XLOGD_WARN("<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<");
+ }
+ 
+ json_t *ctrlm_obj_network_ble_t::xconf_export_controllers() {
+diff --git a/src/ble/ctrlm_ble_network.h b/src/ble/ctrlm_ble_network.h
+index a688db1..2570a65 100644
+--- a/src/ble/ctrlm_ble_network.h
++++ b/src/ble/ctrlm_ble_network.h
+@@ -70,12 +70,6 @@ typedef struct {
+    sem_t *                                semaphore;
+ } ctrlm_main_queue_msg_send_rcu_action_t;
+ 
+-typedef struct {
+-   ctrlm_main_queue_msg_header_t                  header;
+-   ctrlm_iarm_call_WriteRcuWakeupConfig_params_t *params;
+-   sem_t *                                        semaphore;
+-} ctrlm_main_queue_msg_write_advertising_config_t;
+-
+ typedef struct {
+    ctrlm_main_queue_msg_header_t                  header;
+    bool                                           retry_all;
+@@ -243,7 +237,7 @@ private:
+ 
+    gboolean                                  load_config(json_t *json_obj_net);
+ 
+-   ctrlm_ble_state_t                         state_;
++   ctrlm_rf_pair_state_t                     state_;
+    ctrlm_ir_state_t                          ir_state_;
+    bool                                      upgrade_in_progress_;
+    bool                                      unpair_on_remote_request_;
+diff --git a/src/ble/ctrlm_ble_utils.cpp b/src/ble/ctrlm_ble_utils.cpp
+index bcb9b36..a1d60df 100644
+--- a/src/ble/ctrlm_ble_utils.cpp
++++ b/src/ble/ctrlm_ble_utils.cpp
+@@ -60,20 +60,6 @@ unsigned long long ctrlm_ble_utils_GetIEEEAddressFromObjPath(std::string obj_pat
+     }
+ }
+ 
+-const char *ctrlm_ble_utils_RcuStateToString(ctrlm_ble_state_t state)
+-{
+-    switch(state) {
+-        case CTRLM_BLE_STATE_INITIALIZING:    return("INITIALIZING");
+-        case CTRLM_BLE_STATE_IDLE:            return("IDLE");
+-        case CTRLM_BLE_STATE_SEARCHING:       return("SEARCHING");
+-        case CTRLM_BLE_STATE_PAIRING:         return("PAIRING");
+-        case CTRLM_BLE_STATE_COMPLETE:        return("COMPLETE");
+-        case CTRLM_BLE_STATE_FAILED:          return("FAILED");
+-        case CTRLM_BLE_STATE_UNKNOWN:         return("UNKNOWN");
+-        default:                              return("INVALID__TYPE");
+-    }
+-}
+-
+ const char *ctrlm_ble_unpair_reason_str(ctrlm_ble_RcuUnpairReason_t reason) {
+     switch(reason) {
+         case CTRLM_BLE_RCU_UNPAIR_REASON_NONE:          return("NONE");
+diff --git a/src/ble/ctrlm_ble_utils.h b/src/ble/ctrlm_ble_utils.h
+index 4faccf8..f71d840 100644
+--- a/src/ble/ctrlm_ble_utils.h
++++ b/src/ble/ctrlm_ble_utils.h
+@@ -27,7 +27,6 @@
+ std::string ctrlm_ble_utils_BuildDBusDeviceObjectPath(const char *path_base, unsigned long long ieee_address);
+ unsigned long long ctrlm_ble_utils_GetIEEEAddressFromObjPath(std::string obj_path);
+ void ctrlm_ble_utils_PrintRCUStatus(ctrlm_hal_ble_RcuStatusData_t *status);
+-const char *ctrlm_ble_utils_RcuStateToString(ctrlm_ble_state_t type);
+ const char *ctrlm_ble_unpair_reason_str(ctrlm_ble_RcuUnpairReason_t reason);
+ const char *ctrlm_ble_reboot_reason_str(ctrlm_ble_RcuRebootReason_t reason);
+ const char *ctrlm_ble_rcu_action_str(ctrlm_ble_RcuAction_t reason);
+diff --git a/src/ble/ctrlm_hal_ble.cpp b/src/ble/ctrlm_hal_ble.cpp
+index 813a39d..95bb574 100644
+--- a/src/ble/ctrlm_hal_ble.cpp
++++ b/src/ble/ctrlm_hal_ble.cpp
+@@ -1663,8 +1663,8 @@ static void ctrlm_hal_ble_ParseVariantToRcuProperty(std::string prop, GVariant *
+         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_PAIRING_CODE;
+     } else if (0 == prop.compare("State")) {
+         g_variant_get (value, "u", &uint_variant);
+-        rcu_status.state = (uint_variant >= CTRLM_BLE_STATE_UNKNOWN) ? CTRLM_BLE_STATE_UNKNOWN : (ctrlm_ble_state_t)uint_variant;
+-        LOG_DEBUG("%s: Item '%s' = <%s>\n", __FUNCTION__, prop.c_str(), ctrlm_ble_utils_RcuStateToString(rcu_status.state));
++        rcu_status.state = (uint_variant >= CTRLM_RF_PAIR_STATE_UNKNOWN) ? CTRLM_RF_PAIR_STATE_UNKNOWN : (ctrlm_rf_pair_state_t)uint_variant;
++        XLOGD_DEBUG("%s: Item '%s' = <%s>", __FUNCTION__, prop.c_str(), ctrlm_rf_pair_state_str(rcu_status.state));
+         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_STATE;
+     } else if (0 == prop.compare("Upgrading")) {
+         g_variant_get (value, "b", &bool_variant);
+diff --git a/src/ctrlm.h b/src/ctrlm.h
+index cdd812e..7faf9ce 100644
+--- a/src/ctrlm.h
++++ b/src/ctrlm.h
+@@ -406,6 +406,7 @@ void                               ctrlm_network_list_get(std::vector<ctrlm_netw
+ gboolean                           ctrlm_network_id_is_valid(ctrlm_network_id_t network_id);
+ gboolean                           ctrlm_controller_id_is_valid(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id);
+ ctrlm_network_type_t               ctrlm_network_type_get(ctrlm_network_id_t network_id);
++std::vector<ctrlm_network_type_t>  ctrlm_network_types_get(void);
+ ctrlm_network_id_t                 ctrlm_network_id_get(ctrlm_network_type_t network_type);
+ gboolean                           ctrlm_precomission_lookup(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id);
+ void                               ctrlm_main_queue_msg_push(gpointer msg);
+diff --git a/src/ctrlm_main.cpp b/src/ctrlm_main.cpp
+index 23d5c62..27518c5 100644
+--- a/src/ctrlm_main.cpp
++++ b/src/ctrlm_main.cpp
+@@ -2281,6 +2281,15 @@ ctrlm_network_type_t ctrlm_network_type_get(ctrlm_network_id_t network_id) {
+    return(g_ctrlm.network_type[network_id]);
+ }
+ 
++std::vector<ctrlm_network_type_t> ctrlm_network_types_get(void) {
++    std::vector<ctrlm_network_type_t> network_types;
++
++    for (auto const &it : g_ctrlm.network_type) {
++        network_types.push_back(it.second);
++    }
++    return network_types;
++}
++
+ ctrlm_network_id_t ctrlm_network_id_get(ctrlm_network_type_t network_type) {
+    auto pred = [network_type](const std::pair<ctrlm_network_id_t, ctrlm_network_type_t>& entry) {return network_type == entry.second;};
+    auto networks_type_end = g_ctrlm.network_type.cend();
+diff --git a/src/ctrlm_main_iarm.cpp b/src/ctrlm_main_iarm.cpp
+index 1914005..a8327fe 100644
+--- a/src/ctrlm_main_iarm.cpp
++++ b/src/ctrlm_main_iarm.cpp
+@@ -45,11 +45,9 @@ static IARM_Result_t ctrlm_main_iarm_call_property_get(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_discovery_config_set(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_autobind_config_set(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_precommission_config_set(void *arg);
+-static IARM_Result_t ctrlm_main_iarm_call_factory_reset(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_controller_unbind(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_ir_remote_usage_get(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_last_key_info_get(void *arg);
+-static IARM_Result_t ctrlm_main_iarm_call_last_keypress_get(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_control_service_set_values(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_control_service_get_values(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_control_service_can_find_my_remote(void *arg);
+@@ -58,10 +56,7 @@ static IARM_Result_t ctrlm_main_iarm_call_control_service_end_pairing_mode(void
+ static IARM_Result_t ctrlm_main_iarm_call_pairing_metrics_get(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_voice_session_begin(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_voice_session_end(void *arg);
+-static IARM_Result_t ctrlm_main_iarm_call_start_pairing(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_start_pair_with_code(void *arg);
+-static IARM_Result_t ctrlm_main_iarm_call_find_my_remote(void *arg);
+-static IARM_Result_t ctrlm_main_iarm_call_get_rcu_status(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_chip_status_get(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_audio_capture_start(void *arg);
+ static IARM_Result_t ctrlm_main_iarm_call_audio_capture_stop(void *arg);
+@@ -87,11 +82,9 @@ ctrlm_iarm_call_t ctrlm_iarm_calls[] = {
+    {CTRLM_MAIN_IARM_CALL_DISCOVERY_CONFIG_SET,               ctrlm_main_iarm_call_discovery_config_set               },
+    {CTRLM_MAIN_IARM_CALL_AUTOBIND_CONFIG_SET,                ctrlm_main_iarm_call_autobind_config_set                },
+    {CTRLM_MAIN_IARM_CALL_PRECOMMISSION_CONFIG_SET,           ctrlm_main_iarm_call_precommission_config_set           },
+-   {CTRLM_MAIN_IARM_CALL_FACTORY_RESET,                      ctrlm_main_iarm_call_factory_reset                      },
+    {CTRLM_MAIN_IARM_CALL_CONTROLLER_UNBIND,                  ctrlm_main_iarm_call_controller_unbind                  },
+    {CTRLM_MAIN_IARM_CALL_IR_REMOTE_USAGE_GET,                ctrlm_main_iarm_call_ir_remote_usage_get                },
+    {CTRLM_MAIN_IARM_CALL_LAST_KEY_INFO_GET,                  ctrlm_main_iarm_call_last_key_info_get                  },
+-   {CTRLM_MAIN_IARM_CALL_LAST_KEYPRESS_GET,                  ctrlm_main_iarm_call_last_keypress_get                  },
+    {CTRLM_MAIN_IARM_CALL_CONTROL_SERVICE_SET_VALUES,         ctrlm_main_iarm_call_control_service_set_values         },
+    {CTRLM_MAIN_IARM_CALL_CONTROL_SERVICE_GET_VALUES,         ctrlm_main_iarm_call_control_service_get_values         },
+    {CTRLM_MAIN_IARM_CALL_CONTROL_SERVICE_CAN_FIND_MY_REMOTE, ctrlm_main_iarm_call_control_service_can_find_my_remote },
+@@ -100,10 +93,7 @@ ctrlm_iarm_call_t ctrlm_iarm_calls[] = {
+    {CTRLM_MAIN_IARM_CALL_PAIRING_METRICS_GET,                ctrlm_main_iarm_call_pairing_metrics_get                },
+    {CTRLM_VOICE_IARM_CALL_SESSION_BEGIN,                     ctrlm_main_iarm_call_voice_session_begin                },
+    {CTRLM_VOICE_IARM_CALL_SESSION_END,                       ctrlm_main_iarm_call_voice_session_end                  },
+-   {CTRLM_MAIN_IARM_CALL_GET_RCU_STATUS,                     ctrlm_main_iarm_call_get_rcu_status                     },
+-   {CTRLM_MAIN_IARM_CALL_START_PAIRING,                      ctrlm_main_iarm_call_start_pairing                      },
+    {CTRLM_MAIN_IARM_CALL_START_PAIR_WITH_CODE,               ctrlm_main_iarm_call_start_pair_with_code               },
+-   {CTRLM_MAIN_IARM_CALL_FIND_MY_REMOTE,                     ctrlm_main_iarm_call_find_my_remote                     },
+    {CTRLM_MAIN_IARM_CALL_CHIP_STATUS_GET,                    ctrlm_main_iarm_call_chip_status_get                    },
+    {CTRLM_MAIN_IARM_CALL_AUDIO_CAPTURE_START,                ctrlm_main_iarm_call_audio_capture_start                },
+    {CTRLM_MAIN_IARM_CALL_AUDIO_CAPTURE_STOP,                 ctrlm_main_iarm_call_audio_capture_stop                 },
+@@ -362,29 +352,6 @@ IARM_Result_t ctrlm_main_iarm_call_precommission_config_set(void *arg) {
+    return(IARM_RESULT_SUCCESS);
+ }
+ 
+-IARM_Result_t ctrlm_main_iarm_call_factory_reset(void *arg) {
+-   ctrlm_main_iarm_call_factory_reset_t *reset = (ctrlm_main_iarm_call_factory_reset_t *)arg;
+-
+-   if(0 == g_atomic_int_get(&running)) {
+-      LOG_ERROR("%s: IARM Call received when IARM component in stopped/terminated state, reply with ERROR\n", __FUNCTION__);
+-      return(IARM_RESULT_INVALID_STATE);
+-   }
+-   if(NULL == reset) {
+-      LOG_ERROR("%s: NULL Property Argument\n", __FUNCTION__);
+-      g_assert(0);
+-      return(IARM_RESULT_INVALID_PARAM);
+-   }
+-   if(reset->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
+-      LOG_INFO("%s: Unsupported API Revision (%u, %u)\n", __FUNCTION__, reset->api_revision, CTRLM_MAIN_IARM_BUS_API_REVISION);
+-      reset->result = CTRLM_IARM_CALL_RESULT_ERROR_API_REVISION;
+-      return(IARM_RESULT_SUCCESS);
+-   }
+-   if(!ctrlm_main_iarm_call_factory_reset(reset)) {
+-      reset->result = CTRLM_IARM_CALL_RESULT_ERROR;
+-   }
+-   return(IARM_RESULT_SUCCESS);
+-}
+-
+ IARM_Result_t ctrlm_main_iarm_call_controller_unbind(void *arg) {
+    ctrlm_main_iarm_call_controller_unbind_t *unbind = (ctrlm_main_iarm_call_controller_unbind_t *)arg;
+ 
+@@ -816,44 +783,6 @@ IARM_Result_t ctrlm_main_iarm_call_voice_session_end(void *arg) {
+    return(IARM_RESULT_SUCCESS);
+ }
+ 
+-
+-IARM_Result_t ctrlm_main_iarm_call_start_pairing(void *arg) {
+-   ctrlm_iarm_call_StartPairing_params_t *params = (ctrlm_iarm_call_StartPairing_params_t *)arg;
+-
+-   if(0 == g_atomic_int_get(&running)) {
+-      LOG_ERROR("%s: IARM Call received when IARM component in stopped/terminated state, reply with ERROR\n", __FUNCTION__);
+-      return(IARM_RESULT_INVALID_STATE);
+-   }
+-   if(params == NULL) {
+-      LOG_ERROR("%s: NULL parameter\n", __FUNCTION__);
+-      return(IARM_RESULT_INVALID_PARAM);
+-   }
+-
+-   LOG_INFO("%s: params->network_id = <%d>\n", __FUNCTION__, params->network_id);
+-
+-   // Signal completion of the operation
+-   sem_t semaphore;
+-
+-   // Allocate a message and send it to Control Manager's queue
+-   ctrlm_main_queue_msg_start_pairing_t msg;
+-   errno_t safec_rc = memset_s(&msg, sizeof(msg), 0, sizeof(msg));
+-   ERR_CHK(safec_rc);
+-
+-   sem_init(&semaphore, 0, 0);
+-
+-   msg.params            = params;
+-   msg.params->result    = CTRLM_IARM_CALL_RESULT_ERROR;
+-   msg.semaphore         = &semaphore;
+-
+-   ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_start_pairing, &msg, sizeof(msg), NULL, params->network_id);
+-
+-   // Wait for the result semaphore to be signaled
+-   sem_wait(&semaphore);
+-   sem_destroy(&semaphore);
+-
+-   return(IARM_RESULT_SUCCESS);
+-}
+-
+ IARM_Result_t ctrlm_main_iarm_call_start_pair_with_code(void *arg) {
+    ctrlm_iarm_call_StartPairWithCode_params_t *params = (ctrlm_iarm_call_StartPairWithCode_params_t *)arg;
+ 
+@@ -891,80 +820,6 @@ IARM_Result_t ctrlm_main_iarm_call_start_pair_with_code(void *arg) {
+    return(IARM_RESULT_SUCCESS);
+ }
+ 
+-IARM_Result_t ctrlm_main_iarm_call_find_my_remote(void *arg) {
+-   ctrlm_iarm_call_FindMyRemote_params_t *params = (ctrlm_iarm_call_FindMyRemote_params_t *)arg;
+-
+-   if(0 == g_atomic_int_get(&running)) {
+-      LOG_ERROR("%s: IARM Call received when IARM component in stopped/terminated state, reply with ERROR\n", __FUNCTION__);
+-      return(IARM_RESULT_INVALID_STATE);
+-   }
+-   if(params == NULL) {
+-      LOG_ERROR("%s: NULL parameter\n", __FUNCTION__);
+-      return(IARM_RESULT_INVALID_PARAM);
+-   }
+-
+-   LOG_INFO("%s: params->network_id = <%d>\n", __FUNCTION__, params->network_id);
+-
+-   // Signal completion of the operation
+-   sem_t semaphore;
+-
+-   // Allocate a message and send it to Control Manager's queue
+-   ctrlm_main_queue_msg_find_my_remote_t msg;
+-   errno_t safec_rc = memset_s(&msg, sizeof(msg), 0, sizeof(msg));
+-   ERR_CHK(safec_rc);
+-
+-   sem_init(&semaphore, 0, 0);
+-
+-   msg.params            = params;
+-   msg.params->result    = CTRLM_IARM_CALL_RESULT_ERROR;
+-   msg.semaphore         = &semaphore;
+-
+-   ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_find_my_remote, &msg, sizeof(msg), NULL, params->network_id);
+-
+-   // Wait for the result semaphore to be signaled
+-   sem_wait(&semaphore);
+-   sem_destroy(&semaphore);
+-
+-   return(IARM_RESULT_SUCCESS);
+-}
+-
+-IARM_Result_t ctrlm_main_iarm_call_get_rcu_status(void *arg) {
+-   ctrlm_iarm_RcuStatus_params_t *params = (ctrlm_iarm_RcuStatus_params_t *)arg;
+-
+-   if(0 == g_atomic_int_get(&running)) {
+-      LOG_ERROR("%s: IARM Call received when IARM component in stopped/terminated state, reply with ERROR\n", __FUNCTION__);
+-      return(IARM_RESULT_INVALID_STATE);
+-   }
+-   if(params == NULL) {
+-      LOG_ERROR("%s: NULL parameter\n", __FUNCTION__);
+-      return(IARM_RESULT_INVALID_PARAM);
+-   }
+-
+-   LOG_INFO("%s: params->network_id = <%d>\n", __FUNCTION__, params->network_id);
+-
+-   // Signal completion of the operation
+-   sem_t semaphore;
+-
+-   // Allocate a message and send it to Control Manager's queue
+-   ctrlm_main_queue_msg_get_rcu_status_t msg;
+-   errno_t safec_rc = memset_s(&msg, sizeof(msg), 0, sizeof(msg));
+-   ERR_CHK(safec_rc);
+-
+-   sem_init(&semaphore, 0, 0);
+-
+-   msg.params            = params;
+-   msg.params->result    = CTRLM_IARM_CALL_RESULT_ERROR;
+-   msg.semaphore         = &semaphore;
+-
+-   ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_get_rcu_status, &msg, sizeof(msg), NULL, params->network_id);
+-
+-   // Wait for the result semaphore to be signaled
+-   sem_wait(&semaphore);
+-   sem_destroy(&semaphore);
+-
+-   return(IARM_RESULT_SUCCESS);
+-}
+-
+ ctrlm_power_state_t ctrlm_main_iarm_call_get_power_state(void) {
+     IARM_Result_t err;
+     IARM_Bus_PWRMgr_GetPowerState_Param_t param;
+@@ -1028,45 +883,3 @@ gboolean ctrlm_main_iarm_wakeup_reason_voice(void) {
+    return true;
+ }
+ #endif
+-
+-IARM_Result_t ctrlm_main_iarm_call_last_keypress_get(void *arg) {
+-   ctrlm_main_iarm_call_last_key_info_t *params = (ctrlm_main_iarm_call_last_key_info_t *)arg;
+-
+-   if(0 == g_atomic_int_get(&running)) {
+-      LOG_ERROR("%s: IARM Call received when IARM component in stopped/terminated state, reply with ERROR\n", __FUNCTION__);
+-      return(IARM_RESULT_INVALID_STATE);
+-   }
+-   if(params == NULL) {
+-      LOG_ERROR("%s: NULL parameter\n", __FUNCTION__);
+-      return(IARM_RESULT_INVALID_PARAM);
+-   }
+-   if(params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
+-      LOG_INFO("%s: Unsupported API Revision (%u, %u)\n", __FUNCTION__, params->api_revision, CTRLM_MAIN_IARM_BUS_API_REVISION);
+-      params->result = CTRLM_IARM_CALL_RESULT_ERROR_API_REVISION;
+-      return(IARM_RESULT_SUCCESS);
+-   }
+-
+-   LOG_INFO("%s: params->network_id = <%d>\n", __FUNCTION__, params->network_id);
+-
+-   // Signal completion of the operation
+-   sem_t semaphore;
+-
+-   // Allocate a message and send it to Control Manager's queue
+-   ctrlm_main_queue_msg_get_last_keypress_t msg;
+-   errno_t safec_rc = memset_s(&msg, sizeof(msg), 0, sizeof(msg));
+-   ERR_CHK(safec_rc);
+-
+-   sem_init(&semaphore, 0, 0);
+-
+-   msg.params            = params;
+-   msg.params->result    = CTRLM_IARM_CALL_RESULT_ERROR;
+-   msg.semaphore         = &semaphore;
+-
+-   ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_get_last_keypress, &msg, sizeof(msg), NULL, params->network_id);
+-
+-   // Wait for the result semaphore to be signaled
+-   sem_wait(&semaphore);
+-   sem_destroy(&semaphore);
+-
+-   return(IARM_RESULT_SUCCESS);
+-}
+diff --git a/src/ctrlm_network.cpp b/src/ctrlm_network.cpp
+index 2b50ca3..04ec6ac 100644
+--- a/src/ctrlm_network.cpp
++++ b/src/ctrlm_network.cpp
+@@ -52,6 +52,7 @@ ctrlm_obj_network_t::ctrlm_obj_network_t(ctrlm_network_type_t type, ctrlm_networ
+    type_(type),
+    id_(id),
+    name_(name),
++   rcp_ipc_(ctrlm_rcp_ipc_iarm_thunder_t::get_instance()),
+    mask_key_codes_(mask_key_codes),
+    receiver_id_(""),
+    device_id_(""),
+@@ -132,6 +133,12 @@ ctrlm_obj_network_t::~ctrlm_obj_network_t() {
+          LOG_INFO("%s: thread exited.\n", __FUNCTION__);
+       }
+    }
++
++   if (rcp_ipc_) {
++       rcp_ipc_->deregister_ipc();
++   }
++   // No need to also destroy rcp_ipc_ instance here because its a singleton and will get 
++   // automatically destroyed at ctrlm-main shutdown.
+ }
+ 
+ ctrlm_network_id_t ctrlm_obj_network_t::network_id_get() const {
+@@ -503,6 +510,10 @@ ctrlm_hal_result_t ctrlm_obj_network_t::network_init(GThread *ctrlm_main_thread)
+       LOG_INFO("%s: Initialized %s network version %s\n", __FUNCTION__, name_get(), version_get());
+       // Post HAL initialization
+       hal_init_complete();
++      // Remote Control Plugin IARM register
++      if (rcp_ipc_) {
++          rcp_ipc_->register_ipc();
++      }
+       // Xconf
+       xconf_configuration();
+    }
+@@ -731,6 +742,18 @@ void ctrlm_obj_network_t::req_process_get_last_keypress(void *data, int size){
+    }
+ }
+ 
++void ctrlm_obj_network_t::req_process_write_rcu_wakeup_config(void *data, int size){
++   XLOGD_WARN("request is not valid for %s network", name_get());
++   ctrlm_main_queue_msg_write_advertising_config_t *dqm = (ctrlm_main_queue_msg_write_advertising_config_t *)data;
++   g_assert(dqm);
++   g_assert(size == sizeof(ctrlm_main_queue_msg_write_advertising_config_t));
++
++   // post the semaphore just to ensure nothing blocks
++   if(dqm->semaphore) {
++      sem_post(dqm->semaphore);
++   }
++}
++
+ void ctrlm_obj_network_t::req_process_polling_action_push(void *data, int size) {
+    ctrlm_main_queue_msg_rcu_polling_action_t *dqm = (ctrlm_main_queue_msg_rcu_polling_action_t *)data;
+    g_assert(dqm);
+diff --git a/src/ctrlm_network.h b/src/ctrlm_network.h
+index 853f80f..7fac03c 100644
+--- a/src/ctrlm_network.h
++++ b/src/ctrlm_network.h
+@@ -32,6 +32,7 @@
+ #include "ctrlm_ipc_device_update.h"
+ #include "ctrlm_voice_types.h"
+ #include "ctrlm_voice_obj.h"
++#include "ctrlm_rcp_ipc_iarm_thunder.h"
+ 
+ #define THREAD_ID_VALIDATE() thread_id_validate(__FUNCTION__)
+ 
+@@ -77,6 +78,12 @@ typedef struct {
+    sem_t *                                   semaphore;
+ } ctrlm_main_queue_msg_find_my_remote_t;
+ 
++typedef struct {
++   ctrlm_main_queue_msg_header_t                  header;
++   ctrlm_iarm_call_WriteRcuWakeupConfig_params_t *params;
++   sem_t *                                        semaphore;
++} ctrlm_main_queue_msg_write_advertising_config_t;
++
+ typedef struct {
+    ctrlm_main_queue_msg_header_t header;
+    bool *                        network_managing_upgrade;
+@@ -183,6 +190,7 @@ public:
+    virtual void         req_process_pair_with_code(void *data, int size);
+    virtual void         req_process_get_rcu_status(void *data, int size);
+    virtual void         req_process_get_last_keypress(void *data, int size);
++   virtual void         req_process_write_rcu_wakeup_config(void *data, int size);
+ 
+    virtual void         req_process_ir_set_code(void *data, int size);
+    virtual void         req_process_ir_clear_codes(void *data, int size);
+@@ -214,9 +222,10 @@ protected:
+    GThread *            ctrlm_main_thread_;
+    sem_t                semaphore_;
+ 
+-   ctrlm_network_type_t type_;
+-   ctrlm_network_id_t   id_;
+-   std::string          name_;
++   ctrlm_network_type_t           type_;
++   ctrlm_network_id_t             id_;
++   std::string                    name_;
++   ctrlm_rcp_ipc_iarm_thunder_t  *rcp_ipc_;
+ 
+    const char *         get_thread_name(const GThread *thread_id) const;
+    void                 thread_id_validate(const char *pCallingFunction) const;
+diff --git a/src/ctrlm_utils.cpp b/src/ctrlm_utils.cpp
+index ed8d5b8..4232af7 100644
+--- a/src/ctrlm_utils.cpp
++++ b/src/ctrlm_utils.cpp
+@@ -23,8 +23,9 @@
+ #include <sys/time.h>
+ #include <sstream>
+ #include <archive.h>
++#include <algorithm>
++#include <cctype>
+ #include "ctrlm.h"
+-#include "ctrlm_log.h"
+ #include "ctrlm_utils.h"
+ #include <xr_mq.h>
+ // dsMgr includes
+@@ -2273,3 +2274,56 @@ std::string ctrlm_utils_time_as_string(time_t time) {
+    }
+    return string(time_str);
+ }
++
++ctrlm_fmr_alarm_level_t ctrlm_utils_str_to_fmr_level(std::string level) {
++    std::transform(level.begin(), level.end(), level.begin(), static_cast<int(*)(int)>(std::tolower));
++
++    if (level == "off")
++        return CTRLM_FMR_DISABLE;
++    else if (level == "mid")
++        return CTRLM_FMR_LEVEL_MID;
++    else if (level == "high")
++        return CTRLM_FMR_LEVEL_HIGH;
++    else
++        return CTRLM_FMR_LEVEL_INVALID;
++}
++
++ctrlm_rcu_wakeup_config_t ctrlm_utils_str_to_wakeup_config(std::string wakeup_config) {
++    std::transform(wakeup_config.begin(), wakeup_config.end(), wakeup_config.begin(), static_cast<int(*)(int)>(std::tolower));
++
++    if (wakeup_config == "all")
++        return CTRLM_RCU_WAKEUP_CONFIG_ALL;
++    else if (wakeup_config == "none")
++        return CTRLM_RCU_WAKEUP_CONFIG_NONE;
++    else if (wakeup_config == "custom")
++        return CTRLM_RCU_WAKEUP_CONFIG_CUSTOM;
++    else
++        return CTRLM_RCU_WAKEUP_CONFIG_INVALID;
++}
++
++int ctrlm_utils_custom_key_str_to_array(std::string custom_keys, int *custom_list) {
++    int size_of_custom_list = 0;
++    std::stringstream ss(custom_keys);
++    std::string token;
++
++    while (std::getline(ss, token, ',')) {
++        custom_list[size_of_custom_list] = std::stoi(token);
++        size_of_custom_list++;
++    }
++    return size_of_custom_list;
++}
++
++const char *ctrlm_rf_pair_state_str(ctrlm_rf_pair_state_t state)
++{
++    switch(state) {
++        case CTRLM_RF_PAIR_STATE_INITIALIZING: return("INITIALIZING");
++        case CTRLM_RF_PAIR_STATE_IDLE:         return("IDLE");
++        case CTRLM_RF_PAIR_STATE_SEARCHING:    return("SEARCHING");
++        case CTRLM_RF_PAIR_STATE_PAIRING:      return("PAIRING");
++        case CTRLM_RF_PAIR_STATE_COMPLETE:     return("COMPLETE");
++        case CTRLM_RF_PAIR_STATE_FAILED:       return("FAILED");
++        case CTRLM_RF_PAIR_STATE_UNKNOWN:      return("UNKNOWN");
++        default:                               return("INVALID__TYPE");
++    }
++}
++
+diff --git a/src/ctrlm_utils.h b/src/ctrlm_utils.h
+index 82aec36..f6fface 100644
+--- a/src/ctrlm_utils.h
++++ b/src/ctrlm_utils.h
+@@ -32,6 +32,7 @@
+ #include "ctrlm_hal.h"
+ #include "ctrlm_hal_rf4ce.h"
+ #include "ctrlm_irdb.h"
++#include "ctrlm_log.h"
+ #include "libIBus.h"
+ #include "libIBusDaemon.h"
+ #include <jansson.h>
+@@ -77,6 +78,40 @@ typedef struct {
+    bool           running;
+ } ctrlm_thread_t;
+ 
++template<typename T>
++bool ctrlm_json_to_iarm_call_data_result(json_t *obj, T iarm)
++{
++    if (!obj || !iarm) {
++        XLOGD_ERROR("Null parameter");
++        return false;
++    }
++
++    char *ret_str = json_dumps(obj, JSON_COMPACT);
++    if (!ret_str) {
++        XLOGD_ERROR("JSON dump failed");
++        return false;
++    }
++
++    if(strlen(ret_str) >= sizeof(iarm->result)) {
++        XLOGD_ERROR("JSON payload larger than iarm response");
++        return false;
++    }
++    errno_t safec_rc = sprintf_s(iarm->result, sizeof(iarm->result), "%s", ret_str);
++    if (safec_rc < EOK) {
++        ERR_CHK(safec_rc);
++    }
++
++    if(ret_str) {
++        free(ret_str);
++        ret_str = NULL;
++    }
++
++    if (obj) {
++        json_decref(obj);
++    }
++    return true;
++}
++
+ #ifdef __cplusplus
+ extern "C"
+ {
+@@ -156,6 +191,7 @@ const char *ctrlm_wakeup_reason_str(DeepSleep_WakeupReason_t wakeup_reason);
+ const char *ctrlm_rcu_wakeup_config_str(ctrlm_rcu_wakeup_config_t config);
+ 
+ const char *ctrlm_irdb_vendor_str(ctrlm_irdb_vendor_t vendor);
++const char *ctrlm_rf_pair_state_str(ctrlm_rf_pair_state_t state);
+ 
+ bool        ctrlm_file_copy(const char* src, const char* dst, bool overwrite, bool follow_symbolic_link);
+ bool        ctrlm_file_delete(const char* path, bool follow_symbolic_link);
+@@ -206,6 +242,10 @@ void ctrlm_utils_message_queue_close(int *msgq);
+ bool ctrlm_utils_queue_msg_push(int msgq, const char *msg, size_t msg_len);
+ std::string ctrlm_utils_time_as_string(time_t time);
+ 
++ctrlm_fmr_alarm_level_t ctrlm_utils_str_to_fmr_level(std::string level);
++ctrlm_rcu_wakeup_config_t ctrlm_utils_str_to_wakeup_config(std::string wakeup_config);
++int ctrlm_utils_custom_key_str_to_array(std::string custom_keys, int *custom_list);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/src/ipc/ctrlm_ipc_iarm.cpp b/src/ipc/ctrlm_ipc_iarm.cpp
+new file mode 100644
+index 0000000..ff8317b
+--- /dev/null
++++ b/src/ipc/ctrlm_ipc_iarm.cpp
+@@ -0,0 +1,67 @@
++/*
++ * If not stated otherwise in this file or this component's license file the
++ * following copyright and licenses apply:
++ *
++ * Copyright 2014 RDK Management
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++*/
++
++#include "ctrlm_ipc_iarm.h"
++#include "ctrlm.h"
++#include "ctrlm_log.h"
++
++bool ctrlm_ipc_iarm_t::register_iarm_call(const char *call, IARM_BusCall_t handler) const
++{
++    bool ret = true;
++    IARM_Result_t rc;
++
++    XLOGD_INFO("Registering for %s", call);
++    rc = IARM_Bus_RegisterCall(call, handler);
++    if(rc != IARM_RESULT_SUCCESS) {
++        XLOGD_ERROR("Failed to register for %s", call);
++        ret = false;
++    }
++    return(ret);
++}
++
++bool ctrlm_ipc_iarm_t::broadcast_iarm_event(const char *bus_name, int event, json_t* event_data) const
++{
++    if (strcmp(bus_name, CTRLM_MAIN_IARM_BUS_NAME) || !event_data)
++        return false;
++
++    char *payload_str = json_dumps(event_data, JSON_COMPACT);
++
++    if (!payload_str)
++        return false;
++
++    size_t size = strlen(payload_str) + sizeof(ctrlm_main_iarm_event_json_t) + 1;
++    ctrlm_main_iarm_event_json_t *data = (ctrlm_main_iarm_event_json_t *)calloc(1, size);
++
++    data->api_revision = CTRLM_MAIN_IARM_BUS_API_REVISION;
++    sprintf(data->payload, "%s", payload_str);
++
++    IARM_Result_t res = IARM_Bus_BroadcastEvent(bus_name, event, data, size);
++    if (res) {
++        XLOGD_ERROR("IARM Bus Error %d", res);
++        return false;
++    }
++
++    if (payload_str)
++        free(payload_str);
++
++    if (event_data)
++        json_decref(event_data);
++
++    return true;
++}
+diff --git a/src/irdb/ipc/ctrlm_irdb_ipc.h b/src/ipc/ctrlm_ipc_iarm.h
+similarity index 53%
+rename from src/irdb/ipc/ctrlm_irdb_ipc.h
+rename to src/ipc/ctrlm_ipc_iarm.h
+index 2d23b3e..d4de7d9 100644
+--- a/src/irdb/ipc/ctrlm_irdb_ipc.h
++++ b/src/ipc/ctrlm_ipc_iarm.h
+@@ -2,7 +2,7 @@
+  * If not stated otherwise in this file or this component's license file the
+  * following copyright and licenses apply:
+  *
+- * Copyright 2014 RDK Management
++ * Copyright 2015 RDK Management
+  *
+  * Licensed under the Apache License, Version 2.0 (the "License");
+  * you may not use this file except in compliance with the License.
+@@ -16,17 +16,24 @@
+  * See the License for the specific language governing permissions and
+  * limitations under the License.
+ */
+-
+-#ifndef __CTRLM_IRDB_IPC_H__
+-#define __CTRLM_IRDB_IPC_H__
+-
+-class ctrlm_irdb_ipc_t {
++#ifndef __CTRLM_IPC_IARM_H__
++#define __CTRLM_IPC_IARM_H__
++#include "jansson.h"
++#include "libIBus.h"
++#include <cstring>
++#include <atomic>
++class ctrlm_ipc_iarm_t {
+ public:
+-    ctrlm_irdb_ipc_t() {};
+-    virtual ~ctrlm_irdb_ipc_t() {};
+-
++    ctrlm_ipc_iarm_t() {};
++    virtual ~ctrlm_ipc_iarm_t() {};
+     virtual bool register_ipc() const = 0;
+     virtual void deregister_ipc() const = 0;
++protected:
++    static bool is_running(std::atomic_bool &abool) { return (abool.load() == true) ? true : false; }
++    static void turn_on(std::atomic_bool &abool) { abool.store(true); }
++    static void turn_off(std::atomic_bool &abool) { abool.store(false); }
++    bool register_iarm_call(const char *call, IARM_BusCall_t handler) const;
++    bool broadcast_iarm_event(const char *bus_name, int event, json_t* event_data) const;
+ };
+-
+ #endif
++
+diff --git a/src/ipc/ctrlm_rcp_ipc_iarm_thunder.cpp b/src/ipc/ctrlm_rcp_ipc_iarm_thunder.cpp
+new file mode 100644
+index 0000000..8960757
+--- /dev/null
++++ b/src/ipc/ctrlm_rcp_ipc_iarm_thunder.cpp
+@@ -0,0 +1,523 @@
++/*
++ * If not stated otherwise in this file or this component's license file the
++ * following copyright and licenses apply:
++ *
++ * Copyright 2015 RDK Management
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++*/
++
++#include "ctrlm_rcp_ipc_iarm_thunder.h"
++#include "ctrlm_network.h"
++#include "irMgr.h"
++#include "ctrlm_log.h"
++
++using namespace rcp_json_keys;
++
++std::mutex                                     ctrlm_rcp_ipc_iarm_thunder_t::instance_mutex_;
++std::atomic_bool                               ctrlm_rcp_ipc_iarm_thunder_t::atomic_running_{false};
++std::unique_ptr<ctrlm_rcp_ipc_iarm_thunder_t>  ctrlm_rcp_ipc_iarm_thunder_t::instance_ = nullptr;
++
++ctrlm_rcp_ipc_iarm_thunder_t::ctrlm_rcp_ipc_iarm_thunder_t() : ctrlm_ipc_iarm_t()
++{
++    XLOGD_INFO("");
++}
++
++ctrlm_rcp_ipc_iarm_thunder_t::~ctrlm_rcp_ipc_iarm_thunder_t()
++{
++    XLOGD_INFO("");
++}
++
++ctrlm_rcp_ipc_iarm_thunder_t *ctrlm_rcp_ipc_iarm_thunder_t::get_instance()
++{
++    std::lock_guard<std::mutex> lock(instance_mutex_);
++    if (instance_ == nullptr) {
++        instance_.reset(new ctrlm_rcp_ipc_iarm_thunder_t());
++    }
++    return instance_.get();
++}
++
++bool ctrlm_rcp_ipc_iarm_thunder_t::register_ipc() const
++{
++    bool ret = true;
++
++    if (is_running(atomic_running_)) {
++        XLOGD_INFO("IARM calls for RCP methods already registered!");
++        return ret;
++    }
++
++    if(!register_iarm_call(CTRLM_MAIN_IARM_CALL_START_PAIRING,           start_pairing))           ret = false;
++    if(!register_iarm_call(CTRLM_MAIN_IARM_CALL_GET_RCU_STATUS,          get_net_status))          ret = false;
++    if(!register_iarm_call(CTRLM_MAIN_IARM_CALL_LAST_KEYPRESS_GET,       get_last_keypress))       ret = false;
++    if(!register_iarm_call(CTRLM_MAIN_IARM_CALL_FIND_MY_REMOTE,          find_my_remote))          ret = false;
++    if(!register_iarm_call(CTRLM_MAIN_IARM_CALL_FACTORY_RESET,           factory_reset))           ret = false;
++    if(!register_iarm_call(CTRLM_MAIN_IARM_CALL_WRITE_RCU_WAKEUP_CONFIG, write_rcu_wakeup_config)) ret = false;
++
++    turn_on(atomic_running_);
++
++    return(ret);
++}
++
++void ctrlm_rcp_ipc_iarm_thunder_t::deregister_ipc() const
++{
++    turn_off(atomic_running_);
++}
++
++bool ctrlm_rcp_ipc_iarm_thunder_t::on_status(ctrlm_iarm_RcuStatus_params_t net_status) const
++{
++    if (!is_running(atomic_running_)) {
++        XLOGD_ERROR("IARM Call received when IARM component in stopped/terminated state");
++        return(false);
++    }
++
++    if (net_status.api_revision != CTRLM_BLE_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("Wrong ctrlm BLE API revision - should be %d, event is %d", CTRLM_BLE_IARM_BUS_API_REVISION, net_status.api_revision);
++        return(false);
++    }
++
++    json_t *ret                = json_object();
++    json_t *status             = json_object();
++    json_t *remote_data        = rcu_status_to_json(net_status);
++    json_t *net_type_supported = json_array();
++    int err = 0;
++
++    for (auto const &it : ctrlm_network_types_get()) {
++        err |= json_array_append_new(net_type_supported, json_integer(it));
++    }
++
++    err |= json_object_set_new_nocheck(status, REMOTE_DATA,         remote_data);
++    err |= json_object_set_new_nocheck(status, NET_TYPES_SUPPORTED, net_type_supported);
++    err |= json_object_set_new_nocheck(status, NET_TYPE,            json_integer(ctrlm_network_type_get(net_status.network_id)));
++    err |= json_object_set_new_nocheck(status, PAIRING_STATE,       json_string(ctrlm_rf_pair_state_str(net_status.status)));
++    err |= json_object_set_new_nocheck(status, IR_PROG_STATE,       json_string(ctrlm_ir_state_str(net_status.ir_state)));
++    err |= json_object_set_new_nocheck(ret,    STATUS,              status);
++
++    if (err) {
++        XLOGD_ERROR("JSON object set error");
++        json_decref(ret);
++        return(false);
++    }
++
++    return broadcast_iarm_event(CTRLM_MAIN_IARM_BUS_NAME, CTRLM_RCU_IARM_EVENT_RCU_STATUS, ret);
++}
++
++IARM_Result_t ctrlm_rcp_ipc_iarm_thunder_t::start_pairing(void *arg)
++{
++    XLOGD_INFO("");
++
++    if (!is_running(atomic_running_)) {
++        XLOGD_ERROR("IARM Call received when IARM component in stopped/terminated state");
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    ctrlm_main_iarm_call_json_t *call_data = static_cast<ctrlm_main_iarm_call_json_t *>(arg);
++
++    if (!call_data || call_data->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("NULL parameter");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    json_t *payload = json_loads(call_data->payload, JSON_DECODE_ANY, NULL);
++    json_config config(payload);
++
++    if (!payload || !config.current_object_get()) {
++        XLOGD_ERROR("Bad payload from call data");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    int net_type = 0;
++    if(!config.config_value_get(NET_TYPE, net_type)) {
++        XLOGD_ERROR("Missing %s parameter", NET_TYPE);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    int timeout = 0;
++    if(!config.config_value_get(TIMEOUT, timeout)) {
++        XLOGD_INFO("Missing %s parameter - defaulting to no timeout (0s)", TIMEOUT);
++    }
++
++    ctrlm_iarm_call_StartPairing_params_t params = {};
++    params.network_id = ctrlm_network_id_get(static_cast<ctrlm_network_type_t>(net_type));
++    params.timeout    = timeout;
++
++    sync_send_netw_handler_to_main_queue<ctrlm_iarm_call_StartPairing_params_t *,
++                                         ctrlm_main_queue_msg_start_pairing_t>
++                                        (&params,
++                                        (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_start_pairing);
++
++    json_t *ret = json_object();
++    int err = 0;
++
++    err |= json_object_set_new_nocheck(ret, SUCCESS, json_boolean(params.result == CTRLM_IARM_CALL_RESULT_SUCCESS));
++
++    if (err) {
++        XLOGD_ERROR("JSON object set error");
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    if (!ctrlm_json_to_iarm_call_data_result(ret, call_data)) {
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    return(IARM_RESULT_SUCCESS);
++}
++
++IARM_Result_t ctrlm_rcp_ipc_iarm_thunder_t::get_net_status(void *arg)
++{
++    XLOGD_INFO("");
++
++    if (!is_running(atomic_running_)) {
++        XLOGD_ERROR("IARM Call received when IARM component in stopped/terminated state");
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    ctrlm_main_iarm_call_json_t *call_data = static_cast<ctrlm_main_iarm_call_json_t *>(arg);
++
++    if (!call_data || call_data->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("NULL parameter");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    json_t *payload = json_loads(call_data->payload, JSON_DECODE_ANY, NULL);
++    json_config config(payload);
++
++    if (!payload || !config.current_object_get()) {
++        XLOGD_ERROR("Bad payload from call data");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    int net_type = 0;
++    if(!config.config_value_get(NET_TYPE, net_type)) {
++        XLOGD_ERROR("Missing %s parameter", NET_TYPE);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    ctrlm_iarm_RcuStatus_params_t params = {};
++    params.network_id = ctrlm_network_id_get(static_cast<ctrlm_network_type_t>(net_type));
++
++    sync_send_netw_handler_to_main_queue<ctrlm_iarm_RcuStatus_params_t *,
++                                         ctrlm_main_queue_msg_get_rcu_status_t>
++                                        (&params,
++                                        (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_get_rcu_status);
++
++    json_t *status             = json_object();
++    json_t *remote_data        = rcu_status_to_json(params);
++    json_t *net_type_supported = json_array();
++    json_t *ret                = json_object();
++    int err = 0;
++
++    for (auto const &it : ctrlm_network_types_get()) {
++        err |= json_array_append_new(net_type_supported, json_integer(it));
++    }
++    err |= json_object_set_new_nocheck(status, REMOTE_DATA,         remote_data);
++    err |= json_object_set_new_nocheck(status, NET_TYPES_SUPPORTED, net_type_supported);
++    err |= json_object_set_new_nocheck(status, NET_TYPE,            json_integer(net_type));
++    err |= json_object_set_new_nocheck(status, PAIRING_STATE,       json_string(ctrlm_rf_pair_state_str(params.status)));
++    err |= json_object_set_new_nocheck(status, IR_PROG_STATE,       json_string(ctrlm_ir_state_str(params.ir_state)));
++    err |= json_object_set_new_nocheck(ret,    SUCCESS,             json_boolean(params.result == CTRLM_IARM_CALL_RESULT_SUCCESS));
++    err |= json_object_set_new_nocheck(ret,    STATUS,              status);
++
++    if (err) {
++        XLOGD_ERROR("JSON object set error");
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    if (!ctrlm_json_to_iarm_call_data_result(ret, call_data)) {
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    return(IARM_RESULT_SUCCESS);
++}
++
++IARM_Result_t ctrlm_rcp_ipc_iarm_thunder_t::get_last_keypress(void *arg)
++{
++    XLOGD_INFO("");
++
++    if (!is_running(atomic_running_)) {
++        XLOGD_ERROR("IARM Call received when IARM component in stopped/terminated state");
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    ctrlm_main_iarm_call_json_t *call_data = static_cast<ctrlm_main_iarm_call_json_t *>(arg);
++
++    if (!call_data || call_data->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("NULL parameter");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    json_t *payload = json_loads(call_data->payload, JSON_DECODE_ANY, NULL);
++    json_config config(payload);
++
++    if (!payload || !config.current_object_get()) {
++        XLOGD_ERROR("Bad payload from call data");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    int net_type = 0;
++    if(!config.config_value_get(NET_TYPE, net_type)) {
++        XLOGD_ERROR("Missing %s parameter", NET_TYPE);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    ctrlm_main_iarm_call_last_key_info_t params = {};
++    params.network_id = ctrlm_network_id_get(static_cast<ctrlm_network_type_t>(net_type));
++
++    sync_send_netw_handler_to_main_queue<ctrlm_main_iarm_call_last_key_info_t *,
++                                         ctrlm_main_queue_msg_get_last_keypress_t>
++                                        (&params,
++                                        (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_get_last_keypress);
++
++    json_t *ret = json_object();
++    int err = 0;
++
++    err |= json_object_set_new_nocheck(ret, CONTROLLER_ID,        json_integer(params.controller_id));
++    err |= json_object_set_new_nocheck(ret, TIMESTAMP,            json_integer(params.timestamp));
++    err |= json_object_set_new_nocheck(ret, SOURCE_NAME,          json_string(params.source_name));
++    err |= json_object_set_new_nocheck(ret, SOURCE_TYPE,          json_string((params.source_type == IARM_BUS_IRMGR_KEYSRC_RF) ? "RF" : "IR"));
++    err |= json_object_set_new_nocheck(ret, SOURCE_KEY_CODE,      json_integer(params.source_key_code));
++    err |= json_object_set_new_nocheck(ret, SCREENBIND_MODE,      json_boolean(params.is_screen_bind_mode));
++    err |= json_object_set_new_nocheck(ret, REMOTE_KEYPAD_CONFIG, json_integer(params.remote_keypad_config));
++    err |= json_object_set_new_nocheck(ret, SUCCESS,              json_boolean(params.result == CTRLM_IARM_CALL_RESULT_SUCCESS));
++
++    if (err) {
++        XLOGD_ERROR("JSON object set error");
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    if (!ctrlm_json_to_iarm_call_data_result(ret, call_data)) {
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    return(IARM_RESULT_SUCCESS);
++}
++
++IARM_Result_t ctrlm_rcp_ipc_iarm_thunder_t::find_my_remote(void *arg)
++{
++    XLOGD_INFO("");
++
++    if (!is_running(atomic_running_)) {
++        XLOGD_ERROR("IARM Call received when IARM component in stopped/terminated state");
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    ctrlm_main_iarm_call_json_t *call_data = static_cast<ctrlm_main_iarm_call_json_t *>(arg);
++
++    if (!call_data || call_data->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("NULL parameter");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    json_t *payload = json_loads(call_data->payload, JSON_DECODE_ANY, NULL);
++    json_config config(payload);
++
++    if (!payload || !config.current_object_get()) {
++        XLOGD_ERROR("Bad payload from call data");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    int net_type = 0;
++    if(!config.config_value_get(NET_TYPE, net_type)) {
++        XLOGD_ERROR("Missing %s parameter", NET_TYPE);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    std::string level;
++    if(!config.config_value_get(LEVEL, level)) {
++        XLOGD_ERROR("Missing %s parameter", LEVEL);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    ctrlm_iarm_call_FindMyRemote_params_t params = {};
++    params.network_id = ctrlm_network_id_get(static_cast<ctrlm_network_type_t>(net_type));
++    params.level      = ctrlm_utils_str_to_fmr_level(level);
++
++    sync_send_netw_handler_to_main_queue<ctrlm_iarm_call_FindMyRemote_params_t *,
++                                         ctrlm_main_queue_msg_find_my_remote_t>
++                                        (&params,
++                                        (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_find_my_remote);
++
++    json_t *ret = json_object();
++    int err = 0;
++
++    err |= json_object_set_new_nocheck(ret, SUCCESS, json_boolean(params.result == CTRLM_IARM_CALL_RESULT_SUCCESS));
++
++    if (err) {
++        XLOGD_ERROR("JSON object set error");
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    if (!ctrlm_json_to_iarm_call_data_result(ret, call_data)) {
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    return(IARM_RESULT_SUCCESS);
++}
++
++IARM_Result_t ctrlm_rcp_ipc_iarm_thunder_t::factory_reset(void *arg)
++{
++    XLOGD_INFO("");
++
++    if (!is_running(atomic_running_)) {
++        XLOGD_ERROR("IARM Call received when IARM component in stopped/terminated state");
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    ctrlm_main_iarm_call_json_t *call_data = static_cast<ctrlm_main_iarm_call_json_t *>(arg);
++
++    if (!call_data || call_data->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("NULL parameter");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    ctrlm_main_iarm_call_factory_reset_t factory_reset = {};
++    factory_reset.api_revision = CTRLM_MAIN_IARM_BUS_API_REVISION;
++    factory_reset.network_id   = CTRLM_MAIN_NETWORK_ID_ALL;
++
++    json_t *ret = json_object();
++    int err = 0;
++
++    err |= json_object_set_new_nocheck(ret, SUCCESS, json_boolean(ctrlm_main_iarm_call_factory_reset(&factory_reset)));
++
++    if (err) {
++        XLOGD_ERROR("JSON object set error");
++        json_decref(ret);
++        return (IARM_RESULT_INVALID_STATE);
++    }
++
++    if (!ctrlm_json_to_iarm_call_data_result(ret, call_data)) {
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++    return(IARM_RESULT_SUCCESS);
++}
++
++IARM_Result_t ctrlm_rcp_ipc_iarm_thunder_t::write_rcu_wakeup_config(void *arg)
++{
++    XLOGD_INFO("");
++
++    if (!is_running(atomic_running_)) {
++        XLOGD_ERROR("IARM Call received when IARM component in stopped/terminated state");
++        return(IARM_RESULT_INVALID_STATE);
++    }
++
++   ctrlm_main_iarm_call_json_t *call_data = static_cast<ctrlm_main_iarm_call_json_t *>(arg);
++
++   if (!call_data || call_data->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("NULL parameter");
++        return(IARM_RESULT_INVALID_PARAM);
++   }
++
++   json_t *payload = json_loads(call_data->payload, JSON_DECODE_ANY, NULL);
++   json_config config(payload);
++
++   if (!payload || !config.current_object_get()) {
++        XLOGD_ERROR("Bad payload from call data");
++        return(IARM_RESULT_INVALID_PARAM);
++   }
++
++   int net_type = 0;
++   if(!config.config_value_get(NET_TYPE, net_type)) {
++        XLOGD_ERROR("Missing %s parameter", NET_TYPE);
++        return(IARM_RESULT_INVALID_PARAM);
++   }
++
++   std::string wakeup_config;
++   if(!config.config_value_get(WAKEUP_CONFIG, wakeup_config)) {
++        XLOGD_ERROR("Missing %s parameter", WAKEUP_CONFIG);
++        return(IARM_RESULT_INVALID_PARAM);
++   }
++
++   std::string custom_keys;
++   if (ctrlm_utils_str_to_wakeup_config(wakeup_config) == CTRLM_RCU_WAKEUP_CONFIG_CUSTOM) {
++       if(!config.config_value_get(CUSTOM_KEYS, custom_keys)) {
++           XLOGD_ERROR("Missing %s parameter", CUSTOM_KEYS);
++           return(IARM_RESULT_INVALID_PARAM);
++       }
++   }
++
++   ctrlm_iarm_call_WriteRcuWakeupConfig_params_t params = {};
++   params.network_id     = ctrlm_network_id_get(static_cast<ctrlm_network_type_t>(net_type));
++   params.config         = ctrlm_utils_str_to_wakeup_config(wakeup_config);
++   params.customListSize = ctrlm_utils_custom_key_str_to_array(custom_keys, params.customList);
++
++   sync_send_netw_handler_to_main_queue<ctrlm_iarm_call_WriteRcuWakeupConfig_params_t *,
++                                        ctrlm_main_queue_msg_write_advertising_config_t>
++                                        (&params,
++                                        static_cast<ctrlm_msg_handler_network_t>(&ctrlm_obj_network_t::req_process_write_rcu_wakeup_config));
++
++   json_t *ret = json_object();
++   int err = 0;
++
++   err |= json_object_set_new_nocheck(ret, SUCCESS, json_boolean(params.result == CTRLM_IARM_CALL_RESULT_SUCCESS));
++   if (err) {
++       XLOGD_ERROR("JSON object set error");
++       json_decref(ret);
++       return(IARM_RESULT_INVALID_STATE);
++   }
++
++   if (!ctrlm_json_to_iarm_call_data_result(ret, call_data)) {
++       json_decref(ret);
++       return(IARM_RESULT_INVALID_STATE);
++   }
++
++   return(IARM_RESULT_SUCCESS);
++}
++
++
++json_t* ctrlm_rcp_ipc_iarm_thunder_t::rcu_status_to_json(const ctrlm_iarm_RcuStatus_params_t rcu_status)
++{
++    json_t *remote_data = json_array();
++    int err = 0;
++
++    for (int i = 0; i < rcu_status.num_remotes; i++) {
++        json_t *remote              = json_object();
++        json_t *wakeup_custom_array = json_array();
++
++        err |= json_array_append_new(remote_data, remote);
++        err |= json_object_set_new_nocheck(remote, MAC_ADDRESS,     json_string(rcu_status.remotes[i].ieee_address_str));
++        err |= json_object_set_new_nocheck(remote, CONNECTED,       json_boolean(rcu_status.remotes[i].connected));
++        err |= json_object_set_new_nocheck(remote, NAME,            json_string(rcu_status.remotes[i].name));
++        err |= json_object_set_new_nocheck(remote, REMOTE_ID,       json_integer(rcu_status.remotes[i].controller_id));
++        err |= json_object_set_new_nocheck(remote, DEVICE_ID,       json_integer(rcu_status.remotes[i].deviceid));
++        err |= json_object_set_new_nocheck(remote, MAKE,            json_string(rcu_status.remotes[i].make));
++        err |= json_object_set_new_nocheck(remote, MODEL,           json_string(rcu_status.remotes[i].model));
++        err |= json_object_set_new_nocheck(remote, HW_VERSION,      json_string(rcu_status.remotes[i].hwrev));
++        err |= json_object_set_new_nocheck(remote, SW_VERSION,      json_string(rcu_status.remotes[i].rcuswver));
++        err |= json_object_set_new_nocheck(remote, BTL_VERSION,     json_string(rcu_status.remotes[i].btlswver));
++        err |= json_object_set_new_nocheck(remote, SERIAL_NUMBER,   json_string(rcu_status.remotes[i].serialno));
++        err |= json_object_set_new_nocheck(remote, BATTERY_PERCENT, json_integer(rcu_status.remotes[i].batterylevel));
++        err |= json_object_set_new_nocheck(remote, TV_IR_CODE,      json_string(rcu_status.remotes[i].tv_code));
++        err |= json_object_set_new_nocheck(remote, AMP_IR_CODE,     json_string(rcu_status.remotes[i].avr_code));
++        err |= json_object_set_new_nocheck(remote, WAKEUP_KEY_CODE, json_integer(rcu_status.remotes[i].wakeup_key_code));
++        err |= json_object_set_new_nocheck(remote, WAKEUP_CONFIG,   json_string(ctrlm_rcu_wakeup_config_str(rcu_status.remotes[i].wakeup_config)));
++
++        if (rcu_status.remotes[i].wakeup_config == CTRLM_RCU_WAKEUP_CONFIG_CUSTOM) {
++            err |= json_object_set_new_nocheck(remote, WAKEUP_CUSTOM_LIST, wakeup_custom_array);
++
++            for (int j = 0; j < rcu_status.remotes[i].wakeup_custom_list_size; j++) {
++                err |= json_array_append_new(wakeup_custom_array, json_integer(rcu_status.remotes[i].wakeup_custom_list[j]));
++            }
++        }
++        if (err) return NULL;
++    }
++    return remote_data;
++}
+diff --git a/src/ipc/ctrlm_rcp_ipc_iarm_thunder.h b/src/ipc/ctrlm_rcp_ipc_iarm_thunder.h
+new file mode 100644
+index 0000000..ff1bae4
+--- /dev/null
++++ b/src/ipc/ctrlm_rcp_ipc_iarm_thunder.h
+@@ -0,0 +1,119 @@
++/*
++ * If not stated otherwise in this file or this component's license file the
++ * following copyright and licenses apply:
++ *
++ * Copyright 2015 RDK Management
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++*/
++
++#ifndef __CTRLM_RCP_IPC_IARM_THUNDER_H__
++#define __CTRLM_RCP_IPC_IARM_THUNDER_H__
++
++#include <semaphore.h>
++#include <mutex>
++#include <memory>
++#include "ctrlm_ipc_iarm.h"
++#include "ctrlm_ipc.h"
++#include "ctrlm_utils.h"
++
++namespace rcp_json_keys
++{
++    constexpr char const* TIMEOUT              = "timeout";
++    constexpr char const* LEVEL                = "level";
++    constexpr char const* STATUS               = "status";
++    constexpr char const* NET_TYPE             = "netType";
++    constexpr char const* NET_TYPES_SUPPORTED  = "netTypesSupported";
++    constexpr char const* PAIRING_STATE        = "pairingState";
++    constexpr char const* IR_PROG_STATE        = "irProgState";
++    constexpr char const* REMOTE_DATA          = "remoteData";
++    constexpr char const* MAC_ADDRESS          = "macAddress";
++    constexpr char const* CONNECTED            = "connected";
++    constexpr char const* NAME                 = "name";
++    constexpr char const* REMOTE_ID            = "remoteId";
++    constexpr char const* DEVICE_ID            = "deviceId";
++    constexpr char const* MAKE                 = "make";
++    constexpr char const* MODEL                = "model";
++    constexpr char const* HW_VERSION           = "hwVersion";
++    constexpr char const* SW_VERSION           = "swVersion";
++    constexpr char const* BTL_VERSION          = "btlVersion";
++    constexpr char const* SERIAL_NUMBER        = "serialNumber";
++    constexpr char const* BATTERY_PERCENT      = "batteryPercent";
++    constexpr char const* TV_IR_CODE           = "tvIRCode";
++    constexpr char const* AMP_IR_CODE          = "ampIRCode";
++    constexpr char const* WAKEUP_KEY_CODE      = "wakeupKeyCode";
++    constexpr char const* WAKEUP_CONFIG        = "wakeupConfig";
++    constexpr char const* WAKEUP_CUSTOM_LIST   = "wakeupCustomList";
++    constexpr char const* CUSTOM_KEYS          = "customKeys";
++    constexpr char const* CONTROLLER_ID        = "controllerId";
++    constexpr char const* TIMESTAMP            = "timestamp";
++    constexpr char const* SOURCE_NAME          = "sourceName";
++    constexpr char const* SOURCE_TYPE          = "sourceType";
++    constexpr char const* SOURCE_KEY_CODE      = "sourceKeyCode";
++    constexpr char const* SCREENBIND_MODE      = "bIsScreenBindMode";
++    constexpr char const* REMOTE_KEYPAD_CONFIG = "remoteKeypadConfig";
++    constexpr char const* SUCCESS              = "success";
++}
++
++class ctrlm_rcp_ipc_iarm_thunder_t : public ctrlm_ipc_iarm_t
++{
++private:
++    ctrlm_rcp_ipc_iarm_thunder_t();
++
++    static std::mutex                                    instance_mutex_;
++    static std::atomic_bool                              atomic_running_;
++    static std::unique_ptr<ctrlm_rcp_ipc_iarm_thunder_t> instance_;
++
++public:
++    ~ctrlm_rcp_ipc_iarm_thunder_t();
++
++    static ctrlm_rcp_ipc_iarm_thunder_t *get_instance();
++
++    ctrlm_rcp_ipc_iarm_thunder_t(ctrlm_rcp_ipc_iarm_thunder_t &other) = delete;
++    void operator=(const ctrlm_rcp_ipc_iarm_thunder_t &) = delete;
++
++    bool register_ipc() const override;
++    void deregister_ipc() const override;
++
++    bool on_status(ctrlm_iarm_RcuStatus_params_t net_status) const;
++
++protected:
++    static IARM_Result_t start_pairing(void *arg);
++    static IARM_Result_t get_net_status(void *arg);
++    static IARM_Result_t get_last_keypress(void *arg);
++    static IARM_Result_t find_my_remote(void *arg);
++    static IARM_Result_t factory_reset(void *arg);
++    static IARM_Result_t write_rcu_wakeup_config(void *arg);
++
++    static json_t* rcu_status_to_json(const ctrlm_iarm_RcuStatus_params_t rcu_status);
++
++    template <typename T1, typename T2>
++    static void sync_send_netw_handler_to_main_queue(T1 params, ctrlm_msg_handler_network_t handler)
++    {
++        sem_t semaphore;
++        T2    msg = {};
++
++        sem_init(&semaphore, 0, 0);
++
++        msg.params         = params;
++        msg.params->result = CTRLM_IARM_CALL_RESULT_ERROR;
++        msg.semaphore      = &semaphore;
++
++        ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, handler, &msg, sizeof(msg), NULL, params->network_id);
++
++        sem_wait(&semaphore);
++        sem_destroy(&semaphore);
++    }
++};
++
++#endif
+diff --git a/src/irdb/ctrlm_irdb.h b/src/irdb/ctrlm_irdb.h
+index dc11735..26f5624 100644
+--- a/src/irdb/ctrlm_irdb.h
++++ b/src/irdb/ctrlm_irdb.h
+@@ -27,7 +27,7 @@
+ #include <semaphore.h>
+ #include "ctrlm_hal.h"
+ #include "ctrlm_ipc_key_codes.h"
+-#include "ctrlm_irdb_ipc.h"
++#include "ctrlm_ipc_iarm.h"
+ 
+ typedef enum {
+     CTRLM_IRDB_MODE_OFFLINE,
+@@ -142,7 +142,7 @@ protected:
+ protected:
+     ctrlm_irdb_mode_t mode;
+     bool              platform_tv;
+-    ctrlm_irdb_ipc_t *ipc;
++    ctrlm_ipc_iarm_t *ipc;
+     volatile int      initialized;
+ 
+ };
+diff --git a/src/irdb/ipc/ctrlm_irdb_ipc_iarm_thunder.cpp b/src/irdb/ipc/ctrlm_irdb_ipc_iarm_thunder.cpp
+index 5590c12..50882ab 100644
+--- a/src/irdb/ipc/ctrlm_irdb_ipc_iarm_thunder.cpp
++++ b/src/irdb/ipc/ctrlm_irdb_ipc_iarm_thunder.cpp
+@@ -23,13 +23,26 @@
+ #include "ctrlm_ipc.h"
+ #include "ctrlm.h"
+ #include "ctrlm_log.h"
+-#include "jansson.h"
+-
+-template<typename T>
+-static void json_to_iarm_response(const char *function, json_t **obj, T iarm);
++#include "json_config.h"
++#include "ctrlm_utils.h"
++
++namespace {
++    constexpr char const* NET_TYPE      = "netType";
++    constexpr char const* AV_DEV_TYPE   = "avDevType";
++    constexpr char const* MANUFACTURER  = "manufacturer";
++    constexpr char const* MANUFACTURERS = "manufacturers";
++    constexpr char const* MODEL         = "model";
++    constexpr char const* MODELS        = "models";
++    constexpr char const* CODE          = "code";
++    constexpr char const* CODES         = "codes";
++    constexpr char const* REMOTE_ID     = "remoteId";
++    constexpr char const* SUCCESS       = "success";
++    constexpr char const* TV            = "TV";
++    constexpr char const* AMP           = "AMP";
++}
+ 
+-ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_ipc_iarm_thunder_t() : ctrlm_irdb_ipc_t() {
+-    LOG_INFO("%s:\n", __FUNCTION__);
++ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_ipc_iarm_thunder_t() : ctrlm_ipc_iarm_t() {
++    XLOGD_INFO("");
+ }
+ 
+ ctrlm_irdb_ipc_iarm_thunder_t::~ctrlm_irdb_ipc_iarm_thunder_t() {
+@@ -54,19 +67,6 @@ void ctrlm_irdb_ipc_iarm_thunder_t::deregister_ipc() const {
+ 
+ }
+ 
+-bool ctrlm_irdb_ipc_iarm_thunder_t::register_iarm_call(const char *call, IARM_BusCall_t handler) const {
+-    bool ret = true;
+-    IARM_Result_t rc;
+-
+-    LOG_INFO("%s: Registering for %s\n", __FUNCTION__, call);
+-    rc = IARM_Bus_RegisterCall(call, handler);
+-    if(rc != IARM_RESULT_SUCCESS) {
+-        LOG_ERROR("%s: Failed to register for %s\n", __FUNCTION__, call);
+-        ret = false;
+-    }
+-    return(ret);
+-}
+-
+ ctrlm_irdb_dev_type_t ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_from_iarm(ctrlm_ir_device_type_t dev_type) {
+     switch(dev_type) {
+         case CTRLM_IR_DEVICE_TV:  return(CTRLM_IRDB_DEV_TYPE_TV);
+@@ -78,29 +78,56 @@ ctrlm_irdb_dev_type_t ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_from_ia
+ 
+ const char *ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_str(ctrlm_irdb_dev_type_t dev_type) {
+     switch(dev_type) {
+-        case CTRLM_IRDB_DEV_TYPE_TV:  return("TV");
+-        case CTRLM_IRDB_DEV_TYPE_AVR: return("AMP");
++        case CTRLM_IRDB_DEV_TYPE_TV:  return(TV);
++        case CTRLM_IRDB_DEV_TYPE_AVR: return(AMP);
+         default: break;
+     }
+     return("INVALID");
+ }
+ 
+ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_manufacturers(void *arg) {
+-    LOG_INFO("%s:\n", __FUNCTION__);
+-    ctrlm_iarm_call_IRManufacturers_params_t *params = (ctrlm_iarm_call_IRManufacturers_params_t *)arg;
+-    json_t *ret = json_object();
+-    ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
++    XLOGD_INFO("");
++    ctrlm_main_iarm_call_json_t *call_data = static_cast<ctrlm_main_iarm_call_json_t *>(arg);
++    json_t *ret                            = json_object();
++    json_t *payload, *manufacturers        = NULL;
++    ctrlm_irdb_t *irdb                     = ctrlm_main_irdb_get();
++    bool success                           = false;
++    ctrlm_ir_device_type_t ir_dev_type     = CTRLM_IR_DEVICE_UNKNOWN;
++    ctrlm_irdb_dev_type_t dev_type         = CTRLM_IRDB_DEV_TYPE_INVALID;
++    int network_type_val                   = 0;
++    std::string av_dev_str;
++    std::string manufacturer;
++    json_config conf;
++
++    if(call_data == NULL || call_data->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("Invalid parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++    payload = json_loads(call_data->payload, JSON_DECODE_ANY, NULL);
+ 
+-    bool success                   = false;
+-    ctrlm_irdb_dev_type_t dev_type = CTRLM_IRDB_DEV_TYPE_INVALID;
+-    json_t *manufacturers          = NULL;
++    if(payload == NULL || !conf.config_object_set(payload)) {
++        XLOGD_ERROR("Invalid payload from parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
+ 
+-    if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
+-        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
++    if(!conf.config_value_get(NET_TYPE, network_type_val)) {
++        XLOGD_ERROR("Missing %s parameter", NET_TYPE);
+         return(IARM_RESULT_INVALID_PARAM);
+     }
+ 
+-    dev_type = ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_from_iarm(params->type);
++    if(!conf.config_value_get(AV_DEV_TYPE, av_dev_str)) {
++        XLOGD_ERROR("Missing %s parameter", AV_DEV_TYPE);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    if(!conf.config_value_get(MANUFACTURER, manufacturer)){
++        XLOGD_ERROR("Missing %s parameter", MANUFACTURER);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    ir_dev_type = (av_dev_str == AMP) ? CTRLM_IR_DEVICE_AMP : CTRLM_IR_DEVICE_TV;
++
++    dev_type = ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_from_iarm(ir_dev_type);
+     if(dev_type != CTRLM_IRDB_DEV_TYPE_INVALID) {
+         success = true;
+     }
+@@ -112,8 +139,8 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_manufacturers(void *arg) {
+         } else {
+             manufacturers = json_array();
+             ctrlm_irdb_manufacturer_list_t mans;
+-            if(irdb->get_manufacturers(mans, dev_type, params->manufacturer) == false ) {
+-               LOG_ERROR("%s: Failed getting manufacturers\n", __FUNCTION__);
++            if(irdb->get_manufacturers(mans, dev_type, manufacturer) == false ) {
++               XLOGD_ERROR("Failed getting manufacturers");
+                success = false;
+             } else {
+                for(const auto &itr : mans) {
+@@ -124,31 +151,65 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_manufacturers(void *arg) {
+     }
+ 
+     // Assemble the return
+-    json_object_set_new(ret, "success", json_boolean(success));
++    json_object_set_new(ret, SUCCESS, json_boolean(success));
+     if(success) {
+-        json_object_set_new(ret, "avDevType", json_string(ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_str(dev_type)));
+-        json_object_set_new(ret, "manufacturers", (manufacturers != NULL ? manufacturers : json_null()));
++        json_object_set_new(ret, AV_DEV_TYPE,  json_string(ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_str(dev_type)));
++        json_object_set_new(ret, MANUFACTURERS, (manufacturers != NULL ? manufacturers : json_null()));
++    }
++    if (!ctrlm_json_to_iarm_call_data_result(ret, call_data)) {
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
+     }
+-    json_to_iarm_response(__FUNCTION__, &ret, params);
+     return(IARM_RESULT_SUCCESS);
+ }
+ 
+ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_models(void *arg) {
+-    LOG_INFO("%s:\n", __FUNCTION__);
+-    ctrlm_iarm_call_IRModels_params_t *params = (ctrlm_iarm_call_IRModels_params_t *)arg;
+-    json_t *ret = json_object();
+-    ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
++    XLOGD_INFO("");
++    ctrlm_main_iarm_call_json_t *call_data = static_cast<ctrlm_main_iarm_call_json_t *>(arg);
++    json_t *ret                            = json_object();
++    json_t *payload, *models               = NULL;
++    ctrlm_irdb_t *irdb                     = ctrlm_main_irdb_get();
++    bool success                           = false;
++    ctrlm_ir_device_type_t ir_dev_type     = CTRLM_IR_DEVICE_UNKNOWN;
++    ctrlm_irdb_dev_type_t dev_type         = CTRLM_IRDB_DEV_TYPE_INVALID;
++    int network_type_val                   = 0;
++    std::string av_dev_str, manufacturer, model;
++    json_config conf;
++
++    if(call_data == NULL || call_data->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("Invalid parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++    payload = json_loads(call_data->payload, JSON_DECODE_ANY, NULL);
+ 
+-    bool success                   = false;
+-    ctrlm_irdb_dev_type_t dev_type = CTRLM_IRDB_DEV_TYPE_INVALID;
+-    json_t *models                 = NULL;
++    if(payload == NULL || !conf.config_object_set(payload)) {
++        XLOGD_ERROR("Invalid payload from parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
+ 
+-    if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
+-        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
++    if(!conf.config_value_get(NET_TYPE, network_type_val)) {
++        XLOGD_ERROR("Missing %s parameter", NET_TYPE);
+         return(IARM_RESULT_INVALID_PARAM);
+     }
+ 
+-    dev_type = ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_from_iarm(params->type);
++    if(!conf.config_value_get(AV_DEV_TYPE, av_dev_str)) {
++        XLOGD_ERROR("Missing %s parameter", AV_DEV_TYPE);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    if(!conf.config_value_get(MANUFACTURER, manufacturer)){
++        XLOGD_ERROR("Missing %s parameter", MANUFACTURER);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    if(!conf.config_value_get(MODEL, model)){
++        XLOGD_ERROR("Missing %s parameter", MODEL);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    ir_dev_type = (av_dev_str == AMP) ? CTRLM_IR_DEVICE_AMP : CTRLM_IR_DEVICE_TV;
++
++    dev_type = ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_from_iarm(ir_dev_type);
+     if(dev_type != CTRLM_IRDB_DEV_TYPE_INVALID) {
+         success = true;
+     }
+@@ -160,8 +221,8 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_models(void *arg) {
+         } else {
+             models = json_array();
+             ctrlm_irdb_model_list_t mods;
+-            if(irdb->get_models(mods, dev_type, params->manufacturer, params->model) == false ) {
+-               LOG_ERROR("%s: Failed getting models\n", __FUNCTION__);
++            if(irdb->get_models(mods, dev_type, manufacturer, model) == false ) {
++               XLOGD_ERROR("Failed getting models");
+                success = false;
+             } else {
+                for(const auto &itr : mods) {
+@@ -172,29 +233,44 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_models(void *arg) {
+     }
+ 
+     // Assemble the return
+-    json_object_set_new(ret, "success", json_boolean(success));
++    json_object_set_new(ret, SUCCESS, json_boolean(success));
+     if(success) {
+-        json_object_set_new(ret, "avDevType", json_string(ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_str(dev_type)));
+-        json_object_set_new(ret, "manufacturer", json_string(params->manufacturer));
+-        json_object_set_new(ret, "models", (models != NULL ? models : json_null()));
+-
++        json_object_set_new(ret, AV_DEV_TYPE,  json_string(ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_str(dev_type)));
++        json_object_set_new(ret, MANUFACTURER, json_string(manufacturer.c_str()));
++        json_object_set_new(ret, MODELS,       (models != NULL ? models : json_null()));
++    }
++    if (!ctrlm_json_to_iarm_call_data_result(ret, call_data)) {
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
+     }
+-    json_to_iarm_response(__FUNCTION__, &ret, params);
+     return(IARM_RESULT_SUCCESS);
+ }
+ 
+ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_ir_codes_by_auto_lookup(void *arg) {
+-    LOG_INFO("%s:\n", __FUNCTION__);
+-    ctrlm_iarm_call_IRAutoLookup_params_t *params = (ctrlm_iarm_call_IRAutoLookup_params_t *)arg;
+-    json_t *ret = json_object();
+-    ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
+-
+-    bool success = false;
+-    json_t *tv_man, *tv_model, *tv_codes = NULL;
++    XLOGD_INFO("");
++    ctrlm_main_iarm_call_json_t *call_data  = static_cast<ctrlm_main_iarm_call_json_t *>(arg);
++    json_t *ret                             = json_object();
++    json_t *payload                         = NULL;
++    json_t *tv_man, *tv_model, *tv_codes    = NULL;
+     json_t *avr_man, *avr_model, *avr_codes = NULL;
++    ctrlm_irdb_t *irdb                      = ctrlm_main_irdb_get();
++    bool success                            = false;
++    int network_type_val                    = 0;
++    json_config conf;
++
++    if(call_data == NULL || call_data->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("Invalid parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++    payload = json_loads(call_data->payload, JSON_DECODE_ANY, NULL);
++
++    if(payload == NULL || !conf.config_object_set(payload)) {
++        XLOGD_ERROR("Invalid payload from parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
+ 
+-    if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
+-        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
++    if(!conf.config_value_get(NET_TYPE, network_type_val)) {
++        XLOGD_ERROR("Missing %s parameter", NET_TYPE);
+         return(IARM_RESULT_INVALID_PARAM);
+     }
+ 
+@@ -242,27 +318,61 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_ir_codes_by_auto_lookup(void *a
+     }
+ 
+     // Assemble the return
+-    json_object_set_new(ret, "success", json_boolean(success));
+-    json_to_iarm_response(__FUNCTION__, &ret, params);
++    json_object_set_new(ret, SUCCESS, json_boolean(success));
++    if (!ctrlm_json_to_iarm_call_data_result(ret, call_data)) {
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
++    }
+     return(IARM_RESULT_SUCCESS);
+ }
+ 
+ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_ir_codes_by_names(void *arg) {
+-    LOG_INFO("%s:\n", __FUNCTION__);
+-    ctrlm_iarm_call_IRCodes_params_t *params = (ctrlm_iarm_call_IRCodes_params_t *)arg;
+-    json_t *ret = json_object();
+-    ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
++    XLOGD_INFO("");
++    ctrlm_main_iarm_call_json_t *call_data  = static_cast<ctrlm_main_iarm_call_json_t *>(arg);
++    json_t *ret                             = json_object();
++    json_t *payload, *codes                 = NULL;
++    ctrlm_irdb_t *irdb                      = ctrlm_main_irdb_get();
++    bool success                            = false;
++    ctrlm_ir_device_type_t ir_dev_type      = CTRLM_IR_DEVICE_UNKNOWN;
++    ctrlm_irdb_dev_type_t dev_type          = CTRLM_IRDB_DEV_TYPE_INVALID;
++    int network_type_val                    = 0;
++    std::string av_dev_str, manufacturer, model;
++    json_config conf;
++
++    if(call_data == NULL || call_data->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("Invalid parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++    payload = json_loads(call_data->payload, JSON_DECODE_ANY, NULL);
+ 
+-    bool success                   = false;
+-    ctrlm_irdb_dev_type_t dev_type = CTRLM_IRDB_DEV_TYPE_INVALID;
+-    json_t *codes                  = NULL;
++    if(payload == NULL || !conf.config_object_set(payload)) {
++        XLOGD_ERROR("Invalid payload from parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
+ 
+-    if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
+-        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
++    if(!conf.config_value_get(NET_TYPE, network_type_val)) {
++        XLOGD_ERROR("Missing %s parameter", NET_TYPE);
+         return(IARM_RESULT_INVALID_PARAM);
+     }
+ 
+-    dev_type = ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_from_iarm(params->type);
++    if(!conf.config_value_get(AV_DEV_TYPE, av_dev_str)) {
++        XLOGD_ERROR("Missing %s parameter", AV_DEV_TYPE);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    if(!conf.config_value_get(MANUFACTURER, manufacturer)){
++        XLOGD_ERROR("Missing %s parameter", MANUFACTURER);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    if(!conf.config_value_get(MODEL, model)){
++        XLOGD_WARN("Missing %s parameter - will default to empty string", MODEL);
++        model = "";
++    }
++
++    ir_dev_type = (av_dev_str == "AMP") ? CTRLM_IR_DEVICE_AMP : CTRLM_IR_DEVICE_TV;
++
++    dev_type = ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_from_iarm(ir_dev_type);
+     if(dev_type != CTRLM_IRDB_DEV_TYPE_INVALID) {
+         success = true;
+     }
+@@ -274,8 +384,8 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_ir_codes_by_names(void *arg) {
+         } else {
+             codes = json_array();
+             ctrlm_irdb_ir_entry_id_list_t cds;
+-            if(irdb->get_ir_codes_by_names(cds, dev_type, params->manufacturer, params->model) == false) {
+-               LOG_ERROR("%s: Failed getting codes\n", __FUNCTION__);
++            if(irdb->get_ir_codes_by_names(cds, dev_type, manufacturer, model) == false) {
++               XLOGD_ERROR("Failed getting codes");
+                success = false;
+             } else {
+                for(const auto &itr : cds) {
+@@ -286,32 +396,69 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_ir_codes_by_names(void *arg) {
+     }
+ 
+     // Assemble the return
+-    json_object_set_new(ret, "success", json_boolean(success));
++    json_object_set_new(ret, SUCCESS, json_boolean(success));
+     if(success) {
+-        json_object_set_new(ret, "avDevType", json_string(ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_str(dev_type)));
+-        json_object_set_new(ret, "manufacturer", json_string(params->manufacturer));
+-        json_object_set_new(ret, "model", json_string(params->model));
+-        json_object_set_new(ret, "codes", (codes != NULL ? codes : json_null()));
++        json_object_set_new(ret, AV_DEV_TYPE,  json_string(ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_str(dev_type)));
++        json_object_set_new(ret, MANUFACTURER, json_string(manufacturer.c_str()));
++        json_object_set_new(ret, MODEL,        json_string(model.c_str()));
++        json_object_set_new(ret, CODES,        (codes != NULL ? codes : json_null()));
++    }
++    if (!ctrlm_json_to_iarm_call_data_result(ret, call_data)) {
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
+     }
+-    json_to_iarm_response(__FUNCTION__, &ret, params);
+     return(IARM_RESULT_SUCCESS);
+ }
+ 
+ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::set_ir_codes_by_name(void *arg) {
+-    LOG_INFO("%s:\n", __FUNCTION__);
+-    ctrlm_iarm_call_IRSetCode_params_t *params = (ctrlm_iarm_call_IRSetCode_params_t *)arg;
+-    json_t *ret = json_object();
+-    ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
++    XLOGD_INFO("");
++    ctrlm_main_iarm_call_json_t *call_data  = static_cast<ctrlm_main_iarm_call_json_t *>(arg);
++    json_t *ret                             = json_object();
++    json_t *payload                         = NULL;
++    ctrlm_irdb_t *irdb                      = ctrlm_main_irdb_get();
++    bool success                            = false;
++    ctrlm_irdb_dev_type_t dev_type          = CTRLM_IRDB_DEV_TYPE_INVALID;
++    ctrlm_ir_device_type_t ir_dev_type      = CTRLM_IR_DEVICE_UNKNOWN;
++    int network_type_val, remote_id         = 0;
++    std::string av_dev_str, code;
++    json_config conf;
++
++    if(call_data == NULL || call_data->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("Invalid parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++    payload = json_loads(call_data->payload, JSON_DECODE_ANY, NULL);
+ 
+-    bool success                   = false;
+-    ctrlm_irdb_dev_type_t dev_type = CTRLM_IRDB_DEV_TYPE_INVALID;
++    if(payload == NULL || !conf.config_object_set(payload)) {
++        XLOGD_ERROR("Invalid payload from parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
+ 
+-    if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
+-        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
++    if(!conf.config_value_get(NET_TYPE, network_type_val)) {
++        XLOGD_ERROR("Missing %s parameter", NET_TYPE);
+         return(IARM_RESULT_INVALID_PARAM);
+     }
+ 
+-    dev_type = ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_from_iarm(params->type);
++    if(!conf.config_value_get(AV_DEV_TYPE, av_dev_str)) {
++        XLOGD_ERROR("Missing %s parameter", AV_DEV_TYPE);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    if(!conf.config_value_get(REMOTE_ID, remote_id)){
++        XLOGD_ERROR("Missing %s parameter", REMOTE_ID);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    if(!conf.config_value_get(CODE, code)){
++        XLOGD_ERROR("Missing %s parameter", CODE);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    ctrlm_network_id_t network_id       = ctrlm_network_id_get(static_cast<ctrlm_network_type_t>(network_type_val));
++    ctrlm_controller_id_t controller_id = static_cast<ctrlm_controller_id_t>(remote_id);
++    ir_dev_type                         = (av_dev_str == "AMP") ? CTRLM_IR_DEVICE_AMP : CTRLM_IR_DEVICE_TV;
++
++    dev_type = ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_from_iarm(ir_dev_type);
+     if(dev_type != CTRLM_IRDB_DEV_TYPE_INVALID) {
+         success = true;
+     }
+@@ -321,53 +468,94 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::set_ir_codes_by_name(void *arg) {
+             LOG_WARN("%s: IRDB is not initialized\n", __FUNCTION__);
+             success = false;
+         } else {
+-            success = irdb->set_ir_codes_by_name(params->network_id, params->controller_id, dev_type, params->code);
++            success = irdb->set_ir_codes_by_name(network_id, controller_id, dev_type, code);
+         }
+     }
+ 
+     // Assemble the return
+-    json_object_set_new(ret, "success", json_boolean(success));
+-    json_to_iarm_response(__FUNCTION__, &ret, params);
++    json_object_set_new(ret, SUCCESS, json_boolean(success));
++    if (!ctrlm_json_to_iarm_call_data_result(ret, call_data)) {
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
++    }
+     return(IARM_RESULT_SUCCESS);
+ }
+ 
+ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::clear_ir_codes(void *arg) {
+-    LOG_INFO("%s:\n", __FUNCTION__);
+-    ctrlm_iarm_call_IRClear_params_t *params = (ctrlm_iarm_call_IRClear_params_t *)arg;
+-    json_t *ret = json_object();
+-    ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
++    XLOGD_INFO("");
++    ctrlm_main_iarm_call_json_t *call_data  = static_cast<ctrlm_main_iarm_call_json_t *>(arg);
++    json_t *ret                             = json_object();
++    json_t *payload                         = NULL;
++    ctrlm_irdb_t *irdb                      = ctrlm_main_irdb_get();
++    bool success                            = false;
++    int network_type_val, remote_id         = 0;
++    json_config conf;
++
++    if(call_data == NULL || call_data->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("Invalid parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++    payload = json_loads(call_data->payload, JSON_DECODE_ANY, NULL);
+ 
+-    bool success                   = false;
++    if(payload == NULL || !conf.config_object_set(payload)) {
++        XLOGD_ERROR("Invalid payload from parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
+ 
+-    if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
+-        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
++    if(!conf.config_value_get(NET_TYPE, network_type_val)) {
++        XLOGD_ERROR("Missing %s parameter", NET_TYPE);
+         return(IARM_RESULT_INVALID_PARAM);
+     }
+ 
++    if(!conf.config_value_get(REMOTE_ID, remote_id)){
++        XLOGD_ERROR("Missing %s parameter", REMOTE_ID);
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    ctrlm_network_id_t network_id       = ctrlm_network_id_get(static_cast<ctrlm_network_type_t>(network_type_val));
++    ctrlm_controller_id_t controller_id = static_cast<ctrlm_controller_id_t>(remote_id);
++
+     if(irdb) {
+         if(!irdb->get_initialized()) {
+             LOG_WARN("%s: IRDB is not initialized\n", __FUNCTION__);
+             success = false;
+         } else {
+-            success = irdb->clear_ir_codes(params->network_id, params->controller_id);
++            success = irdb->clear_ir_codes(network_id, controller_id);
+         }
+     }
+ 
+     // Assemble the return
+-    json_object_set_new(ret, "success", json_boolean(success));
+-    json_to_iarm_response(__FUNCTION__, &ret, params);
++    json_object_set_new(ret, SUCCESS, json_boolean(success));
++    if (!ctrlm_json_to_iarm_call_data_result(ret, call_data)) {
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
++    }
+     return(IARM_RESULT_SUCCESS);
+ }
+ 
+ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::initialize_irdb(void *arg) {
+-    LOG_INFO("%s:\n", __FUNCTION__);
+-    ctrlm_iarm_call_initialize_irdb_params_t *params = (ctrlm_iarm_call_initialize_irdb_params_t *)arg;
+-    json_t *ret        = json_object();
+-    ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
+-    bool success       = false;
++    XLOGD_INFO("");
++    ctrlm_main_iarm_call_json_t *call_data  = static_cast<ctrlm_main_iarm_call_json_t *>(arg);
++    json_t *ret                             = json_object();
++    json_t *payload                         = NULL;
++    ctrlm_irdb_t *irdb                      = ctrlm_main_irdb_get();
++    bool success                            = false;
++    int network_type_val                    = 0;
++    json_config conf;
++
++    if(call_data == NULL || call_data->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
++        XLOGD_ERROR("Invalid parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++    payload = json_loads(call_data->payload, JSON_DECODE_ANY, NULL);
+ 
+-    if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
+-        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
++    if(payload == NULL || !conf.config_object_set(payload)) {
++        XLOGD_ERROR("Invalid payload from parameters");
++        return(IARM_RESULT_INVALID_PARAM);
++    }
++
++    if(!conf.config_value_get(NET_TYPE, network_type_val)) {
++        XLOGD_ERROR("Missing %s parameter", NET_TYPE);
+         return(IARM_RESULT_INVALID_PARAM);
+     }
+ 
+@@ -376,35 +564,10 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::initialize_irdb(void *arg) {
+     }
+ 
+     // Assemble the return
+-    json_object_set_new(ret, "success", json_boolean(success));
+-    json_to_iarm_response(__FUNCTION__, &ret, params);
+-    return(IARM_RESULT_SUCCESS);
+-}
+-
+-template<typename T>
+-void json_to_iarm_response(const char *function, json_t **obj, T iarm) {
+-    if(function != NULL && obj != NULL && *obj != NULL && iarm != NULL) {
+-        char *ret_str = json_dumps(*obj, JSON_COMPACT);
+-        if(ret_str) {
+-            if(strlen(ret_str) >= sizeof(iarm->response)) {
+-                LOG_WARN("%s: %s JSON String is longer than the result!\n", __FUNCTION__, function);
+-            }
+-
+-            snprintf(iarm->response, sizeof(iarm->response), "%s", ret_str);
+-            iarm->result = CTRLM_IARM_CALL_RESULT_SUCCESS;
+-            
+-            if(ret_str) {
+-                free(ret_str);
+-                ret_str = NULL;
+-            }
+-            if(*obj) {
+-                json_decref(*obj);
+-                *obj = NULL;
+-            }
+-        } else {
+-            LOG_ERROR("%s: %s failed to dump JSON to string\n", __FUNCTION__, function);
+-        }
+-    } else {
+-        LOG_ERROR("%s: %s passed NULL parameters\n", __FUNCTION__, function);
++    json_object_set_new(ret, SUCCESS, json_boolean(success));
++    if (!ctrlm_json_to_iarm_call_data_result(ret, call_data)) {
++        json_decref(ret);
++        return(IARM_RESULT_INVALID_STATE);
+     }
++    return(IARM_RESULT_SUCCESS);
+ }
+diff --git a/src/irdb/ipc/ctrlm_irdb_ipc_iarm_thunder.h b/src/irdb/ipc/ctrlm_irdb_ipc_iarm_thunder.h
+index 3ddb2ae..37901f0 100644
+--- a/src/irdb/ipc/ctrlm_irdb_ipc_iarm_thunder.h
++++ b/src/irdb/ipc/ctrlm_irdb_ipc_iarm_thunder.h
+@@ -20,20 +20,19 @@
+ #ifndef __CTRLM_IRDB_IPC_IARM_THUNDER_H__
+ #define __CTRLM_IRDB_IPC_IARM_THUNDER_H__
+ #include "ctrlm_ipc.h"
+-#include "ctrlm_irdb_ipc.h"
++#include "ctrlm_ipc_iarm.h"
+ #include "ctrlm_irdb.h"
+ #include "libIBus.h"
+ 
+-class ctrlm_irdb_ipc_iarm_thunder_t : public ctrlm_irdb_ipc_t {
++class ctrlm_irdb_ipc_iarm_thunder_t : public ctrlm_ipc_iarm_t {
+ public:
+     ctrlm_irdb_ipc_iarm_thunder_t();
+     virtual ~ctrlm_irdb_ipc_iarm_thunder_t();
+ 
+-    bool register_ipc() const;
+-    void deregister_ipc() const;
++    bool register_ipc() const override;
++    void deregister_ipc() const override;
+ 
+ protected:
+-    bool register_iarm_call(const char *call, IARM_BusCall_t handler) const;
+     static ctrlm_irdb_dev_type_t ctrlm_irdb_dev_type_from_iarm(ctrlm_ir_device_type_t dev_type);
+     static const char *ctrlm_irdb_dev_type_str(ctrlm_irdb_dev_type_t dev_type);
+ 
+diff --git a/src/json_config.cpp b/src/json_config.cpp
+index 606f987..c6389b6 100644
+--- a/src/json_config.cpp
++++ b/src/json_config.cpp
+@@ -24,8 +24,16 @@ json_config::json_config() : json_root_obj(0),
+                              json_section_obj(0) {
+ }
+ 
++json_config::json_config(json_t *json_obj) : json_root_obj(0) {
++   if(json_obj == 0 || !json_is_object(json_obj)) {
++       json_section_obj = 0;
++   }
++   json_section_obj = json_obj;
++}
++
+ json_config::~json_config() {
+    json_decref(json_root_obj);
++   json_decref(json_section_obj);
+ }
+ 
+ bool json_config::open_for_read(const char* json_file_name, const char* json_section_name){
+diff --git a/src/json_config.h b/src/json_config.h
+index f47aa24..60aba4d 100644
+--- a/src/json_config.h
++++ b/src/json_config.h
+@@ -29,6 +29,7 @@
+ class json_config {
+    public:
+       json_config();
++      json_config(json_t* json_obj);
+       virtual ~json_config();
+ 
+       bool open_for_read(const char* json_file_name, const char* json_section_name);
+diff --git a/src/rf4ce/ctrlm_rf4ce_utils.cpp b/src/rf4ce/ctrlm_rf4ce_utils.cpp
+index a5e051d..c6a8f47 100644
+--- a/src/rf4ce/ctrlm_rf4ce_utils.cpp
++++ b/src/rf4ce/ctrlm_rf4ce_utils.cpp
+@@ -23,6 +23,7 @@
+ #include "ctrlm.h"
+ #include "ctrlm_log.h"
+ #include "ctrlm_rcu.h"
++#include "ctrlm_utils.h"
+ #include "ctrlm_rf4ce_network.h"
+ #include "ctrlm_rf4ce_controller.h"
+ #include "ctrlm_rf4ce_utils.h"
+@@ -30,10 +31,6 @@
+ #define CTRLM_INVALID_STR_LEN (24)
+ #define NUM_OF_USER_STRINGS (sizeof(ctrlm_rf4ce_user_strings)/sizeof(ctrlm_rf4ce_user_strings[0]))
+ 
+-static char ctrlm_invalid_str[CTRLM_INVALID_STR_LEN];
+-
+-static const char *ctrlm_invalid_return(int value);
+-
+ //user strings
+ const char *ctrlm_rf4ce_user_strings[] = {
+ "XR11-20",
+@@ -67,15 +64,6 @@ bool ctrlm_rf4ce_is_voice_remote_from_user_string(const char *name) {
+    return false;
+ }
+ 
+-const char *ctrlm_invalid_return(int value) {
+-   errno_t safec_rc = sprintf_s(ctrlm_invalid_str, CTRLM_INVALID_STR_LEN, "INVALID(%d)", value);
+-   if(safec_rc < EOK) {
+-      ERR_CHK(safec_rc);
+-   }
+-   ctrlm_invalid_str[CTRLM_INVALID_STR_LEN - 1] = '\0';
+-   return(ctrlm_invalid_str);
+-}
+-
+ const char *ctrlm_rf4ce_result_validation_str(ctrlm_rf4ce_result_validation_t result) {
+    switch(result) {
+       case CTRLM_RF4CE_RESULT_VALIDATION_SUCCESS:         return("SUCCESS");

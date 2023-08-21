@@ -1,0 +1,28 @@
+From d9fd2bcfe0c05fa9afae976848cd043834f130bf Mon Sep 17 00:00:00 2001
+From: "ligin.p" <ligin_punoose@comcast.com>
+Date: Thu, 4 Jan 2024 12:23:36 +0000
+Subject: [PATCH] AMLS905X4-1367 - HLS content is not playing with
+ Webkitbrowser instance Reason for change: HLS contents failed to play with
+ webkitbrowser Test Procedure: Build and verify Risks: Low Signed-off-by:
+ Ligin Abraham Punoose <ligin_punoose@comcast.com>
+
+---
+ WebKitBrowser/WebKitBrowser.conf.in | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/WebKitBrowser/WebKitBrowser.conf.in b/WebKitBrowser/WebKitBrowser.conf.in
+index 1c0312d6..c1fc3842 100644
+--- a/WebKitBrowser/WebKitBrowser.conf.in
++++ b/WebKitBrowser/WebKitBrowser.conf.in
+@@ -30,8 +30,6 @@ configuration.add("touch", "false")
+ configuration.add("msebuffers", "@PLUGIN_WEBKITBROWSER_MSEBUFFERS@")
+ configuration.add("thunderdecryptorpreference", "@PLUGIN_WEBKITBROWSER_THUNDER_DECRYPTOR_PREFERENCE@")
+ configuration.add("memoryprofile", "@PLUGIN_WEBKITBROWSER_MEMORYPROFILE@")
+-configuration.add("mediacontenttypesrequiringhardwaresupport",
+-                    "@PLUGIN_WEBKITBROWSER_MEDIA_CONTENT_TYPES_REQUIRING_HARDWARE_SUPPORT@")
+ configuration.add("mediadiskcache", "@PLUGIN_WEBKITBROWSER_MEDIADISKCACHE@")
+ configuration.add("diskcachedir", "@PLUGIN_WEBKITBROWSER_DISKCACHEDIR@")
+ configuration.add("diskcache", "@PLUGIN_WEBKITBROWSER_DISKCACHE@")
+-- 
+2.17.1
+

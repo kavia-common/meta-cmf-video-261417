@@ -11,7 +11,29 @@ DEPENDS += "wpeframework wpeframework-interfaces boost curl libarchive wpeframew
 
 FILESEXTRAPATHS_prepend := "${THISDIR}/${PN}:"
 SRC_URI = "git://github.com/stagingrdkm/LISA.git;branch=main;protocol=https"
-SRC_URI += "file://0100-update-config.patch"
+SRC_URI += "file://0200-Add-LISA-conf-in.patch;apply=no"
+SRC_URI += "file://0100-update-config.patch;apply=no"
+
+do_lisa_patches() {
+    cd ${S}
+	if [ -e ${WORKDIR}/0200-Add-LISA-conf-in.patch ]; then
+        if [ ! -e lisa_patch_0200_applied ]; then
+            bbnote "Patching 0200-Add-LISA-conf-in.patch"
+            patch -p1 < ${WORKDIR}/0200-Add-LISA-conf-in.patch
+            touch lisa_patch_0200_applied
+        fi
+    fi
+	
+    if [ -e ${WORKDIR}/0100-update-config.patch ]; then
+        if [ ! -e lisa_patch_0100_applied ]; then
+            bbnote "Patching 0100-update-config.patch"
+            patch -p1 < ${WORKDIR}/0100-update-config.patch
+            touch lisa_patch_0100_applied
+        fi
+    fi
+}
+addtask lisa_patches after do_unpack before do_configure
+
 SRC_URI += "file://amlogic.cmake;subdir=git"
 SRC_URI += "file://raspberrypi.cmake;subdir=git"
 

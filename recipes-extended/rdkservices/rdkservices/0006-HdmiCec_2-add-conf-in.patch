@@ -1,0 +1,24 @@
+From b91978d9a8ad5096bc25f0fa617592bf1413e93e Mon Sep 17 00:00:00 2001
+From: Jitha James <jitha_james@comcast.com>
+Date: Mon, 20 Nov 2023 06:10:00 +0000
+Subject: [PATCH] Add-HdmiCec_2-conf-in
+
+Signed-off-by: Jitha James <jitha_james@comcast.com>
+---
+ HdmiCec_2/HdmiCec_2.conf.in | 4 ++++
+ 1 file changed, 4 insertions(+)
+ create mode 100644 HdmiCec_2/HdmiCec_2.conf.in
+
+diff --git a/HdmiCec_2/HdmiCec_2.conf.in b/HdmiCec_2/HdmiCec_2.conf.in
+new file mode 100644
+index 00000000..3d514413
+--- /dev/null
++++ b/HdmiCec_2/HdmiCec_2.conf.in
+@@ -0,0 +1,4 @@
++precondition = ["Platform"]
++callsign = "org.rdk.HdmiCec_2"
++autostart = "false"
++startuporder = "@PLUGIN_HDMICEC2_STARTUPORDER@"
+-- 
+2.17.1
+
