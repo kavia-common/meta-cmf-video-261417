@@ -13,7 +13,7 @@ FILES_${PN} += "${systemd_unitdir}/system/dab-adapter.service"
 FILES_${PN} += "${systemd_unitdir}/system/dab-adapter.path"
 
 SYSTEMD_AUTO_ENABLE = "enable"
-SYSTEMD_SERVICE_${PN} = "dab-adapter.service"
+SYSTEMD_SERVICE_${PN} = "dab-adapter.path"
 
 SRC_URI_append = " file://mosquitto.conf "
 FILES_${PN} += "${sysconfdir}/mosquitto/mosquitto.conf"

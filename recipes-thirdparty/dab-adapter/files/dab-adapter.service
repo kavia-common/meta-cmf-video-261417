@@ -3,7 +3,7 @@ Description=DAB <-> RDK adapter
 Documentation=https://getdab.org/
 Wants=mosquitto.service
 After=mosquitto.service
-ConditionPathExists=/run/dab-enable
+ConditionPathExists=/opt/dab-enable
 
 [Service]
 Type=simple
