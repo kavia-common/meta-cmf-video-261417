@@ -11,6 +11,8 @@ LDFLAGS += " -lnopoll -lgio-2.0 -lgobject-2.0 -ljansson -lssl -lcrypto -lcurl -l
 CFLAGS_append = " -DNO_RF4CE "
 CFLAGS_append = " ${@bb.utils.contains('DISTRO_FEATURES', 'ripple2.0', '-DENABLE_LINUX_REMOTE_KEYS', '', d)}"
 
+CFLAGS += "-D_DISABLE_SCHD_REBOOT_AT_DEEPSLEEP"
+
 do_install_append() {
     # Install header files
     install -d ${D}${includedir}/rdk/iarmmgrs/vrexmgr
