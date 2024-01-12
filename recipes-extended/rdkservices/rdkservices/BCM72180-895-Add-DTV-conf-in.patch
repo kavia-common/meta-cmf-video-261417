@@ -1,0 +1,28 @@
+From 66cb9d4c9214a7d5654446b3416464be1b357fb8 Mon Sep 17 00:00:00 2001
+From: Jitha James <jitha_james@comcast.com>
+Date: Thu, 16 Nov 2023 11:45:22 +0000
+Subject: [PATCH] Add-DTV-conf-in
+Signed-off-by: Jitha James <jitha_james@comcast.com>
+---
+ DTV.conf.in | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+ create mode 100644 DTV.conf.in
+diff --git a/DTV/DTV.conf.in b/DTV/DTV.conf.in
+new file mode 100644
+index 0000000..863f100
+--- /dev/null
++++ b/DTV/DTV.conf.in
+@@ -0,0 +1,11 @@
++autostart = "@PLUGIN_DTV_AUTOSTART@"
++precondition = ["Platform"]
++startuporder = 80
++
++configuration = JSON()
++configuration.add("subtitleprocessing", "false")
++configuration.add("teletextprocessing", "false")
++
++rootobject = JSON()
++rootobject.add("mode", "@PLUGIN_DTV_MODE@")
++configuration.add("root", rootobject)
+-- 
+2.17.1
