@@ -1,10 +1,23 @@
 inherit breakpad-wrapper
 inherit breakpad-logmapper
+FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
 
 SRC_URI_append = " \
     ${CMF_GITHUB_ROOT}/control-vendor-rdk;protocol=${CMF_GIT_PROTOCOL};branch=${CMF_GITHUB_MAIN_BRANCH};destsuffix=git/cpc;name=ctrlm-vendor \
 "
 SRCREV_ctrlm-vendor = "${AUTOREV}"
+
+SRC_URI += "file://RCU-refactor-changes-added.patch;apply=no"
+do_apply_patch_append() {
+    cd ${S}
+    if [ -e ${WORKDIR}/RCU-refactor-changes-added.patch ]; then
+        if [ ! -e ctrlm_patch_applied ]; then
+            bbnote "Patching RCU-refactor-changes-added.patch"
+            patch -p1 < ${WORKDIR}/RCU-refactor-changes-added.patch
+            touch ctrlm_patch_applied
+        fi
+    fi
+}
 
 DEPENDS_append = " ctrlm-headers"
 
