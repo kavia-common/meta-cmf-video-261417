@@ -1,0 +1,430 @@
+From 9a281d7813161804fa853d0562252dd6da548cdb Mon Sep 17 00:00:00 2001
+From: Abhishek Murali <abhishek_murali@comcast.com>
+Date: Fri, 19 Jan 2024 11:40:14 +0000
+Subject: [PATCH] cryptography_test_apps_compilation_fix-R4
+
+Signed-off-by: Abhishek Murali <abhishek_murali@comcast.com>
+
+diff -ruN 4.2/Source/cryptography/CMakeLists.txt 4.2.1/Source/cryptography/CMakeLists.txt
+--- 4.2/Source/cryptography/CMakeLists.txt	2024-01-19 07:58:18.940470605 +0000
++++ 4.2.1/Source/cryptography/CMakeLists.txt	2024-01-19 07:54:28.505568578 +0000
+@@ -29,7 +29,7 @@
+ 
+ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+ 
+-# remove the -as-needed flag because it can lead to losing dependencies when we're mixing static and shared libs 
++# remove the -as-needed flag because it can lead to losing dependencies when we're mixing static and shared libs
+ string(REPLACE "-Wl,--as-needed" "" CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS}")
+ set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--no-as-needed")
+ 
+@@ -61,6 +61,7 @@
+     PRIVATE
+         ${NAMESPACE}Core::${NAMESPACE}Core
+         ${NAMESPACE}COM::${NAMESPACE}COM
++        CompileSettingsDebug::CompileSettingsDebug
+         -Wl,--whole-archive implementation -Wl,--no-whole-archive
+ )
+ 
+diff -ruN 4.2/Source/cryptography/cryptography.h 4.2.1/Source/cryptography/cryptography.h
+--- 4.2/Source/cryptography/cryptography.h	2024-01-19 07:58:18.924470681 +0000
++++ 4.2.1/Source/cryptography/cryptography.h	2024-01-19 07:54:28.493568636 +0000
+@@ -17,7 +17,10 @@
+  * limitations under the License.
+  */
+ 
+-#pragma once
++#ifndef CRYPTOGRAPHY_H
++#define CRYPTOGRAPHY_H
+ 
+ #include "ICryptography.h"
+ #include "INetflixSecurity.h"
++
++#endif // CRYPTOGRAPHY_H
+diff -ruN 4.2/Source/cryptography/cryptography_vault_ids.h 4.2.1/Source/cryptography/cryptography_vault_ids.h
+--- 4.2/Source/cryptography/cryptography_vault_ids.h	2024-01-19 07:58:18.924470681 +0000
++++ 4.2.1/Source/cryptography/cryptography_vault_ids.h	2024-01-19 07:54:28.493568636 +0000
+@@ -17,7 +17,8 @@
+  * limitations under the License.
+  */
+ 
+-#pragma once
++#ifndef CRYPTOGRAPHY_VAULT_IDS_H
++#define CRYPTOGRAPHY_VAULT_IDS_H
+ 
+ #include <stdint.h>
+ 
+@@ -30,3 +31,5 @@
+         CRYPTOGRAPHY_VAULT_PROVISIONING = 0x10,
+         CRYPTOGRAPHY_VAULT_NETFLIX = 0x11
+     };
++
++#endif // CRYPTOGRAPHY_VAULT_IDS_H
+diff -ruN 4.2/Source/cryptography/Cryptography.vcxproj 4.2.1/Source/cryptography/Cryptography.vcxproj
+--- 4.2/Source/cryptography/Cryptography.vcxproj	2024-01-19 07:58:18.920470700 +0000
++++ 4.2.1/Source/cryptography/Cryptography.vcxproj	2024-01-19 07:54:28.489568655 +0000
+@@ -135,7 +135,7 @@
+     <Link>
+       <SubSystem>Windows</SubSystem>
+       <GenerateDebugInformation>true</GenerateDebugInformation>
+-      <AdditionalLibraryDirectories>$(OutDir);$(WindowsLibraries)\static_x64</AdditionalLibraryDirectories>
++      <AdditionalLibraryDirectories>$(OutDir);$(WindowsLibraries)static_x64</AdditionalLibraryDirectories>
+       <AdditionalDependencies>libcrypto.lib;libssl.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;comdlg32.lib;advapi32.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;odbc32.lib;odbccp32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+       <ProgramDatabaseFile>$(IntDir)$(TargetName).pdb</ProgramDatabaseFile>
+     </Link>
+@@ -164,7 +164,7 @@
+     <Link>
+       <SubSystem>Windows</SubSystem>
+       <GenerateDebugInformation>true</GenerateDebugInformation>
+-      <AdditionalLibraryDirectories>$(OutDir);$(WindowsLibraries)\static_x32</AdditionalLibraryDirectories>
++      <AdditionalLibraryDirectories>$(OutDir);$(WindowsLibraries)static_x32</AdditionalLibraryDirectories>
+       <AdditionalDependencies>libcrypto.lib;libssl.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;comdlg32.lib;advapi32.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;odbc32.lib;odbccp32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+       <ProgramDatabaseFile>$(IntDir)$(TargetName).pdb</ProgramDatabaseFile>
+     </Link>
+@@ -197,7 +197,7 @@
+       <EnableCOMDATFolding>true</EnableCOMDATFolding>
+       <OptimizeReferences>true</OptimizeReferences>
+       <GenerateDebugInformation>true</GenerateDebugInformation>
+-      <AdditionalLibraryDirectories>$(OutDir);$(WindowsLibraries)\static_x32</AdditionalLibraryDirectories>
++      <AdditionalLibraryDirectories>$(OutDir);$(WindowsLibraries)static_x32</AdditionalLibraryDirectories>
+       <AdditionalDependencies>libcrypto.lib;libssl.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;comdlg32.lib;advapi32.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;odbc32.lib;odbccp32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+       <ProgramDatabaseFile>$(IntDir)$(TargetName).pdb</ProgramDatabaseFile>
+     </Link>
+@@ -230,7 +230,7 @@
+       <EnableCOMDATFolding>true</EnableCOMDATFolding>
+       <OptimizeReferences>true</OptimizeReferences>
+       <GenerateDebugInformation>true</GenerateDebugInformation>
+-      <AdditionalLibraryDirectories>$(OutDir);$(WindowsLibraries)\static_x64</AdditionalLibraryDirectories>
++      <AdditionalLibraryDirectories>$(OutDir);$(WindowsLibraries)static_x64</AdditionalLibraryDirectories>
+       <AdditionalDependencies>libcrypto.lib;libssl.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;comdlg32.lib;advapi32.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;odbc32.lib;odbccp32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+       <ProgramDatabaseFile>$(IntDir)$(TargetName).pdb</ProgramDatabaseFile>
+     </Link>
+diff -ruN 4.2/Source/cryptography/implementation/cipher_implementation.h 4.2.1/Source/cryptography/implementation/cipher_implementation.h
+--- 4.2/Source/cryptography/implementation/cipher_implementation.h	2024-01-19 07:58:18.932470643 +0000
++++ 4.2.1/Source/cryptography/implementation/cipher_implementation.h	2024-01-19 07:54:28.501568598 +0000
+@@ -17,7 +17,8 @@
+  * limitations under the License.
+  */
+ 
+-#pragma once
++#ifndef CIPHER_IMPLEMENTATION_H
++#define CIPHER_IMPLEMENTATION_H
+ 
+ #include <stdint.h>
+ #include "vault_implementation.h"
+@@ -39,17 +40,18 @@
+ struct CipherImplementation;
+ 
+ 
+-struct CipherImplementation* cipher_create_aes(const struct VaultImplementation* vault, const aes_mode mode, const uint32_t key_id);
++EXTERNAL struct CipherImplementation* cipher_create_aes(const struct VaultImplementation* vault, const aes_mode mode, const uint32_t key_id);
+ 
+-void cipher_destroy(struct CipherImplementation* cipher);
++EXTERNAL void cipher_destroy(struct CipherImplementation* cipher);
+ 
+-
+-int32_t cipher_encrypt(const struct CipherImplementation* cipher, const uint8_t iv_length, const uint8_t iv[],
++EXTERNAL int32_t cipher_encrypt(const struct CipherImplementation* cipher, const uint8_t iv_length, const uint8_t iv[],
+                         const uint32_t input_length, const uint8_t input[], const uint32_t max_output_length, uint8_t output[]);
+ 
+-int32_t cipher_decrypt(const struct CipherImplementation* cipher, const uint8_t iv_length, const uint8_t iv[],
++EXTERNAL int32_t cipher_decrypt(const struct CipherImplementation* cipher, const uint8_t iv_length, const uint8_t iv[],
+                         const uint32_t input_length, const uint8_t input[], const uint32_t max_output_length, uint8_t output[]);
+ 
+ #ifdef __cplusplus
+ } // extern "C"
+ #endif
++
++#endif // CIPHER_IMPLEMENTATION_H
+diff -ruN 4.2/Source/cryptography/implementation/diffiehellman_implementation.h 4.2.1/Source/cryptography/implementation/diffiehellman_implementation.h
+--- 4.2/Source/cryptography/implementation/diffiehellman_implementation.h	2024-01-19 07:58:18.936470624 +0000
++++ 4.2.1/Source/cryptography/implementation/diffiehellman_implementation.h	2024-01-19 07:54:28.501568598 +0000
+@@ -17,7 +17,8 @@
+  * limitations under the License.
+  */
+ 
+-#pragma once
++#ifndef DIFFIEHELLMAN_IMPLEMENTATION_H
++#define DIFFIEHELLMAN_IMPLEMENTATION_H
+ 
+ #include <stdint.h>
+ #include "vault_implementation.h"
+@@ -26,13 +27,15 @@
+ extern "C" {
+ #endif
+ 
+-uint32_t diffiehellman_generate(struct VaultImplementation* vault,
++EXTERNAL uint32_t diffiehellman_generate(struct VaultImplementation* vault,
+                                 const uint8_t generator, const uint16_t modulusSize, const uint8_t modulus[],
+                                 uint32_t* private_key_id, uint32_t* public_key_id);
+ 
+-uint32_t diffiehellman_derive(struct VaultImplementation* vault,
++EXTERNAL uint32_t diffiehellman_derive(struct VaultImplementation* vault,
+                               const uint32_t private_key_id, const uint32_t peer_public_key_id, uint32_t* secret_id);
+ 
+ #ifdef __cplusplus
+ } // extern "C"
+ #endif
++
++#endif // DIFFIEHELLMAN_IMPLEMENTATION_H
+diff -ruN 4.2/Source/cryptography/implementation/hash_implementation.h 4.2.1/Source/cryptography/implementation/hash_implementation.h
+--- 4.2/Source/cryptography/implementation/hash_implementation.h	2024-01-19 07:58:18.936470624 +0000
++++ 4.2.1/Source/cryptography/implementation/hash_implementation.h	2024-01-19 07:54:28.505568578 +0000
+@@ -17,7 +17,8 @@
+  * limitations under the License.
+  */
+ 
+-#pragma once
++#ifndef HASH_IMPLEMENTATION_H
++#define HASH_IMPLEMENTATION_H
+ 
+ #include <stdint.h>
+ #include "vault_implementation.h"
+@@ -37,17 +38,18 @@
+ struct HashImplementation;
+ 
+ 
+-struct HashImplementation* hash_create(const hash_type type);
++EXTERNAL struct HashImplementation* hash_create(const hash_type type);
+ 
+-struct HashImplementation* hash_create_hmac(const struct VaultImplementation* vault, const hash_type type, const uint32_t secret_id);
++EXTERNAL struct HashImplementation* hash_create_hmac(const struct VaultImplementation* vault, const hash_type type, const uint32_t secret_id);
+ 
+-void hash_destroy(struct HashImplementation* signing);
++EXTERNAL void hash_destroy(struct HashImplementation* signing);
+ 
++EXTERNAL uint32_t hash_ingest(struct HashImplementation* signing, const uint32_t length, const uint8_t data[]);
+ 
+-uint32_t hash_ingest(struct HashImplementation* signing, const uint32_t length, const uint8_t data[]);
+-
+-uint8_t hash_calculate(struct HashImplementation* signing, const uint8_t max_length, uint8_t data[]);
++EXTERNAL uint8_t hash_calculate(struct HashImplementation* signing, const uint8_t max_length, uint8_t data[]);
+ 
+ #ifdef __cplusplus
+ } // extern "C"
+ #endif
++
++#endif // HASH_IMPLEMENTATION_H
+diff -ruN 4.2/Source/cryptography/implementation/netflix_security_implementation.h 4.2.1/Source/cryptography/implementation/netflix_security_implementation.h
+--- 4.2/Source/cryptography/implementation/netflix_security_implementation.h	2024-01-19 07:58:18.936470624 +0000
++++ 4.2.1/Source/cryptography/implementation/netflix_security_implementation.h	2024-01-19 07:54:28.505568578 +0000
+@@ -17,7 +17,8 @@
+  * limitations under the License.
+  */
+ 
+-#pragma once
++#ifndef NETFLIX_SECURITY_IMPL_H
++#define NETFLIX_SECURITY_IMPL_H
+ 
+ #include <stdint.h>
+ 
+@@ -27,13 +28,13 @@
+ 
+ /* Note: These calls adhere to the CRYPTOGRAPHY_VAULT_NETFLIX vault only. */
+ 
+-uint16_t netflix_security_esn(const uint16_t max_length, uint8_t data[]);
++EXTERNAL uint16_t netflix_security_esn(const uint16_t max_length, uint8_t data[]);
+ 
+-uint32_t netflix_security_encryption_key(void);
++EXTERNAL uint32_t netflix_security_encryption_key(void);
+ 
+-uint32_t netflix_security_hmac_key(void);
++EXTERNAL uint32_t netflix_security_hmac_key(void);
+ 
+-uint32_t netflix_security_wrapping_key(void);
++EXTERNAL uint32_t netflix_security_wrapping_key(void);
+ 
+ /* Derive encryption keys based on an authenticated Diffie-Hellman procedure :
+         1) secret = dh_shared_secret(private_key, peer_public_key)
+@@ -42,9 +43,11 @@
+         4) hmacKey = vector[16..47]                                      ; HMAC-256
+         5) wrappingKey = HMAC-256(809f82a7addf548d3ea9dd067ff9bb91,
+                                   HMAC-256(vector, 027617984f6227539a630b897c017d69))[0..15]  ; AES-128 */
+-uint32_t netflix_security_derive_keys(const uint32_t private_dh_key_id, const uint32_t peer_public_dh_key_id, const uint32_t derivation_key_id,
+-                                      uint32_t* encryption_key_id, uint32_t* hmac_key_id, uint32_t* wrapping_key_id);
++EXTERNAL uint32_t netflix_security_derive_keys(const uint32_t private_dh_key_id, const uint32_t peer_public_dh_key_id,
++    const uint32_t derivation_key_id, uint32_t* encryption_key_id, uint32_t* hmac_key_id, uint32_t* wrapping_key_id);
+ 
+ #ifdef __cplusplus
+ } // extern "C"
+ #endif
++
++#endif // NETFLIX_SECURITY_IMPL_H
+diff -ruN 4.2/Source/cryptography/implementation/persistent_implementation.h 4.2.1/Source/cryptography/implementation/persistent_implementation.h
+--- 4.2/Source/cryptography/implementation/persistent_implementation.h	2024-01-19 07:58:18.936470624 +0000
++++ 4.2.1/Source/cryptography/implementation/persistent_implementation.h	2024-01-19 07:54:28.505568578 +0000
+@@ -17,7 +17,8 @@
+  * limitations under the License.
+  */
+ 
+-#pragma once
++#ifndef PERSISTENT_IMPLEMENTATION_H
++#define PERSISTENT_IMPLEMENTATION_H
+ 
+ #include <stdint.h>
+ #include <stdbool.h>
+@@ -36,16 +37,16 @@
+         HMAC256
+ }key_type;
+ 
+-uint32_t persistent_key_exists( struct VaultImplementation* vault ,const char locator[],bool* result);
++EXTERNAL uint32_t persistent_key_exists( struct VaultImplementation* vault ,const char locator[],bool* result);
+ 
+-uint32_t persistent_key_load(struct VaultImplementation* vault,const char locator[],uint32_t*  id);
++EXTERNAL uint32_t persistent_key_load(struct VaultImplementation* vault,const char locator[],uint32_t*  id);
+ 
+-uint32_t persistent_key_create( struct VaultImplementation* vault,const char locator[],const key_type keyType,uint32_t* id);
+-
+-uint32_t persistent_flush(struct VaultImplementation* vault);
++EXTERNAL uint32_t persistent_key_create( struct VaultImplementation* vault,const char locator[],const key_type keyType,uint32_t* id);
+ 
++EXTERNAL uint32_t persistent_flush(struct VaultImplementation* vault);
+ 
+ #ifdef __cplusplus
+ } // extern "C"
+ #endif
+ 
++#endif // PERSISTENT_IMPLEMENTATION_H
+diff -ruN 4.2/Source/cryptography/implementation/vault_implementation.h 4.2.1/Source/cryptography/implementation/vault_implementation.h
+--- 4.2/Source/cryptography/implementation/vault_implementation.h	2024-01-19 07:58:18.936470624 +0000
++++ 4.2.1/Source/cryptography/implementation/vault_implementation.h	2024-01-19 07:54:28.505568578 +0000
+@@ -17,34 +17,48 @@
+  * limitations under the License.
+  */
+ 
+-#pragma once
++#ifndef VAULT_IMPLEMENTATION_H
++#define VAULT_IMPLEMENTATION_H
+ 
+ #include <stdint.h>
+ #include <stdbool.h>
+ #include "cryptography_vault_ids.h"
+ 
++#undef EXTERNAL
++#if defined(WIN32) || defined(_WINDOWS) || defined (__CYGWIN__) || defined(_WIN64)
++#ifdef CRYPTOGRAPHY_EXPORTS
++#define EXTERNAL __declspec(dllexport)
++#else
++#define EXTERNAL __declspec(dllimport)
++#pragma comment(lib, "cryptography.lib")
++#endif
++#else
++#define EXTERNAL __attribute__((visibility("default")))
++#endif
++
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
+ 
+-
+ struct VaultImplementation;
+ 
+-struct VaultImplementation* vault_instance(const enum cryptographyvault id);
++EXTERNAL struct VaultImplementation* vault_instance(const enum cryptographyvault id);
+ 
+-uint16_t vault_size(const struct VaultImplementation* vault, const uint32_t id);
++EXTERNAL uint16_t vault_size(const struct VaultImplementation* vault, const uint32_t id);
+ 
+-uint32_t vault_import(struct VaultImplementation* vault, const uint16_t length, const uint8_t blob[]);
++EXTERNAL uint32_t vault_import(struct VaultImplementation* vault, const uint16_t length, const uint8_t blob[]);
+ 
+-uint16_t vault_export(const struct VaultImplementation* vault, const uint32_t id, const uint16_t max_length, uint8_t blob[]);
++EXTERNAL uint16_t vault_export(const struct VaultImplementation* vault, const uint32_t id, const uint16_t max_length, uint8_t blob[]);
+ 
+-uint32_t vault_set(struct VaultImplementation* vault, const uint16_t length, const uint8_t blob[]);
++EXTERNAL uint32_t vault_set(struct VaultImplementation* vault, const uint16_t length, const uint8_t blob[]);
+ 
+-uint16_t vault_get(const struct VaultImplementation* vault, const uint32_t id, const uint16_t max_length, uint8_t blob[]);
++EXTERNAL uint16_t vault_get(const struct VaultImplementation* vault, const uint32_t id, const uint16_t max_length, uint8_t blob[]);
+ 
+-bool vault_delete(struct VaultImplementation* vault, const uint32_t id);
++EXTERNAL bool vault_delete(struct VaultImplementation* vault, const uint32_t id);
+ 
+ 
+ #ifdef __cplusplus
+ } // extern "C"
+ #endif
++
++#endif // VAULT_IMPLEMENTATION_H
+diff -ruN 4.2/Source/cryptography/tests/cryptography_test/CMakeLists.txt 4.2.1/Source/cryptography/tests/cryptography_test/CMakeLists.txt
+--- 4.2/Source/cryptography/tests/cryptography_test/CMakeLists.txt	2024-01-19 07:58:18.936470624 +0000
++++ 4.2.1/Source/cryptography/tests/cryptography_test/CMakeLists.txt	2024-01-19 07:54:28.505568578 +0000
+@@ -17,7 +17,7 @@
+ 
+ option(BUILD_NETFLIX_VAULT_GENERATOR "Build Netflix Vault generator" OFF)
+ 
+-
++find_package(${NAMESPACE}Core REQUIRED)
+ include_directories(${CMAKE_CURRENT_LIST_DIR}/../../../../Source)
+ 
+ set(CMAKE_CXX_STANDARD 11)
+@@ -35,12 +35,17 @@
+ include_directories(${CMAKE_CURRENT_LIST_DIR}/../../../cryptography/implementation)
+ include_directories($<INSTALL_INTERFACE:include/${NAMESPACE}>)
+ 
++set_target_properties(cgimptests PROPERTIES
++        CXX_STANDARD 11
++        CXX_STANDARD_REQUIRED YES
++    )
++
+ target_link_libraries(cgimptests
+         PRIVATE
+         ${NAMESPACE}Cryptography
++        ${NAMESPACE}Core::${NAMESPACE}Core
+         ssl
+         crypto
+-        -Wl,--warn-unresolved-symbols
+     )
+ 
+ 
+@@ -64,9 +69,9 @@
+ target_link_libraries(cgfacetests
+         PRIVATE
+         ${NAMESPACE}Cryptography
++        ${NAMESPACE}Core::${NAMESPACE}Core
+         ssl
+         crypto
+-        -Wl,--warn-unresolved-symbols
+     )
+ 
+ add_executable(cgnfsecuritytests
+@@ -87,9 +92,9 @@
+ target_link_libraries(cgnfsecuritytests
+         PRIVATE
+         ${NAMESPACE}Cryptography
++        ${NAMESPACE}Core::${NAMESPACE}Core
+         ssl
+         crypto
+-        -Wl,--warn-unresolved-symbols
+     )
+ 
+ install(TARGETS cgimptests DESTINATION bin)
+diff -ruN 4.2/Source/cryptography/tests/cryptography_test/Helpers.h 4.2.1/Source/cryptography/tests/cryptography_test/Helpers.h
+--- 4.2/Source/cryptography/tests/cryptography_test/Helpers.h	2024-01-19 07:58:18.936470624 +0000
++++ 4.2.1/Source/cryptography/tests/cryptography_test/Helpers.h	2024-01-19 07:54:28.505568578 +0000
+@@ -17,7 +17,8 @@
+  * limitations under the License.
+  */
+ 
+-#pragma once
++#ifndef HELPERS_H
++#define HELPERS_H
+ 
+ #include "Module.h"
+ 
+@@ -48,3 +49,4 @@
+ }
+ #endif
+ 
++#endif // HELPERS_H
+diff -ruN 4.2/Source/cryptography/tests/cryptography_test/Module.h 4.2.1/Source/cryptography/tests/cryptography_test/Module.h
+--- 4.2/Source/cryptography/tests/cryptography_test/Module.h	2024-01-19 07:58:18.940470605 +0000
++++ 4.2.1/Source/cryptography/tests/cryptography_test/Module.h	2024-01-19 07:54:28.509568559 +0000
+@@ -23,7 +23,7 @@
+ #define MODULE_NAME CryptographyTest
+ #endif
+ 
+-#include <plugins/plugins.h>
++#include <core/core.h>
+ 
+ #undef EXTERNAL
+ #define EXTERNAL
