@@ -1,0 +1,52 @@
+diff --git a/WebKitBrowser/HtmlApp.conf.in b/WebKitBrowser/HtmlApp.conf.in
+index abbffda7..0d4f2b51 100644
+--- a/WebKitBrowser/HtmlApp.conf.in
++++ b/WebKitBrowser/HtmlApp.conf.in
+@@ -56,6 +56,8 @@ configuration.add("watchdogchecktimeoutinseconds", "10")
+ configuration.add("watchdoghangthresholdtinseconds", "60")
+ configuration.add("loadblankpageonsuspendenabled", "true")
+ 
++configuration.add("webaudio", "true")
++
+ rootobject = JSON()
+ rootobject.add("mode", "@PLUGIN_HTML_APP_MODE@")
+ rootobject.add("locator", "lib@PLUGIN_WEBKITBROWSER_IMPLEMENTATION@.so")
+diff --git a/WebKitBrowser/HtmlApp.config b/WebKitBrowser/HtmlApp.config
+index dae8b780..45785374 100644
+--- a/WebKitBrowser/HtmlApp.config
++++ b/WebKitBrowser/HtmlApp.config
+@@ -94,6 +94,8 @@ map()
+     kv(watchdogchecktimeoutinseconds 10)
+     kv(watchdoghangthresholdtinseconds 60)
+     kv(loadblankpageonsuspendenabled true)
++    
++    kv(webaudio true)
+ end()
+ ans(configuration)
+ 
+diff --git a/WebKitBrowser/WebKitBrowser.conf.in b/WebKitBrowser/WebKitBrowser.conf.in
+index c1fc3842..90715067 100644
+--- a/WebKitBrowser/WebKitBrowser.conf.in
++++ b/WebKitBrowser/WebKitBrowser.conf.in
+@@ -59,6 +59,8 @@ configuration.add("secure", "@PLUGIN_WEBKITBROWSER_SECURE@")
+ configuration.add("watchdogchecktimeoutinseconds", 10)
+ configuration.add("watchdoghangthresholdtinseconds", 60)
+ 
++configuration.add("webaudio", "true")
++
+ root = JSON()
+ root.add("mode", "@PLUGIN_WEBKITBROWSER_MODE@")
+ root.add("locator", "lib@PLUGIN_WEBKITBROWSER_IMPLEMENTATION@.so")
+diff --git a/WebKitBrowser/WebKitBrowser.config b/WebKitBrowser/WebKitBrowser.config
+index b2651898..ecbd8fc1 100644
+--- a/WebKitBrowser/WebKitBrowser.config
++++ b/WebKitBrowser/WebKitBrowser.config
+@@ -105,6 +105,8 @@ map()
+     endif()
+     kv(watchdogchecktimeoutinseconds 10)
+     kv(watchdoghangthresholdtinseconds 60)
++    
++    kv(webaudio true)
+ end()
+ ans(configuration)
+ 
