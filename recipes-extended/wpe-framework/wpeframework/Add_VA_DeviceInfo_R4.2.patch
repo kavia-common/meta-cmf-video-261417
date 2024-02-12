@@ -1,0 +1,42 @@
+From 43210b907a8ed2c221f84bc1c70acb48bce215b8 Mon Sep 17 00:00:00 2001
+From: sakhil940 <sheik_akhilbari@comcast.com>
+Date: Wed, 21 Feb 2024 10:59:15 +0000
+Subject: [PATCH] AMLS905X4-1421: DeviceInfo.modelid API return ERROR_GENERAL
+
+Reason for change: Adding missing modelid in jsonrpc/DeviceInfo.json
+
+Test Procedure: Build and verify
+
+Risks: Low
+
+Signed-off-by: Aarthika Suresh <asures029@cable.comcast.com>
+---
+ jsonrpc/DeviceInfo.json | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/jsonrpc/DeviceInfo.json b/jsonrpc/DeviceInfo.json
+index 82cf33d..2cd3f4d 100644
+--- a/jsonrpc/DeviceInfo.json
++++ b/jsonrpc/DeviceInfo.json
+@@ -177,7 +177,16 @@
+         "PX051AEI",
+         "PXD01ANI",
+         "SX022AN",
+-        "TX061AEI"
++        "TX061AEI",
++	"HP44H",
++	"AH212",
++	"AT301",
++	"BLADE",
++	"REALTEKHANK",
++	"M39372180ZBSTB",
++	"BCM972180HB",
++	"BRCMREF",
++	"PI"
+       ],
+       "description": "Device model number or SKU",
+       "example": "PX051AEI"
+-- 
+2.17.1
+
+
