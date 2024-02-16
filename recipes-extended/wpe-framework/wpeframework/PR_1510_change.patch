@@ -1,0 +1,437 @@
+diff --git a/Source/WPEFramework/PluginServer.h b/Source/WPEFramework/PluginServer.h
+index 2657b3b4..0977930e 100644
+--- a/Source/WPEFramework/PluginServer.h
++++ b/Source/WPEFramework/PluginServer.h
+@@ -1868,9 +1868,10 @@ namespace PluginHost {
+                 {
+                     return (new RemoteInstantiation(parent, comms, connector));
+                 }
+-                void AddRef() const override
++                uint32_t AddRef() const override
+                 {
+                     Core::InterlockedIncrement(_refCount);
++		    return (Core::ERROR_NONE);
+                 }
+                 uint32_t Release() const override
+                 {
+diff --git a/Source/com/Administrator.cpp b/Source/com/Administrator.cpp
+index 7c1d7e92..4a39b4dd 100644
+--- a/Source/com/Administrator.cpp
++++ b/Source/com/Administrator.cpp
+@@ -287,18 +287,16 @@ namespace RPC {
+         if (remotes != _channelReferenceMap.end()) {
+             std::list<RecoverySet>::iterator loop(remotes->second.begin());
+             while (loop != remotes->second.end()) {
+-                uint32_t result = Core::ERROR_NONE;
++                   Core::IUnknown* iface = loop->Unknown();
++                   ASSERT(iface != nullptr);
+ 
+-                // We will release on behalf of the other side :-)
+-                do {
+-                    Core::IUnknown* iface = loop->Unknown();
+-                    
+-                    ASSERT(iface != nullptr);
+-
+-                    if (iface != nullptr) {
++                    if ((iface != nullptr) && (loop->IsComposit() == false)) {
++			uint32_t result;
++			// We will release on behalf of the other side :-)
++			do {
+                         result = iface->Release();
+-                    }
+-                } while ((loop->Decrement()) && (result == Core::ERROR_NONE));
++                    } while ((loop->Decrement(1)) && (result == Core::ERROR_NONE));
++	   }
+ 
+ #ifdef __DEBUG__
+                 ASSERT (loop->Flushed() == true);
+diff --git a/Source/com/Administrator.h b/Source/com/Administrator.h
+index f0b3a138..8c794172 100644
+--- a/Source/com/Administrator.h
++++ b/Source/com/Administrator.h
+@@ -55,11 +55,20 @@ namespace RPC {
+             RecoverySet(const uint32_t id, Core::IUnknown* object)
+                 : _interfaceId(id)
+                 , _interface(object)
+-                , _referenceCount(1) {
++                , _referenceCount(1 | (object->AddRef() == Core::ERROR_COMPOSIT_OBJECT ? 0x80000000 : 0)) {
++
++		// Check if this is a "Composit" object to which the IUnknown points. Composit means 
++		// that the object is owned by another object that controls its lifetime and that 
++		// object will handle the lifetime of this object. It will be released anyway, 
++		// no-recovery needed.
++		object->Release();
+             }
+             ~RecoverySet() = default;
+ 
+         public:
++	    bool IsComposit() const {
++		return ((_referenceCount & 0x80000000) != 0);
++	    }
+             inline uint32_t Id() const {
+                 return (_interfaceId);
+             }
+@@ -67,16 +76,16 @@ namespace RPC {
+                 return (_interface);
+             }
+             inline void Increment() {
+-                _referenceCount++;
++                _referenceCount = ((_referenceCount & 0x7FFFFFFF) + 1) | (_referenceCount & 0x80000000);
+             }
+-            inline bool Decrement(const uint32_t dropCount = 1) {
+-                ASSERT(_referenceCount >= dropCount);
+-                _referenceCount -= dropCount;
+-                return(_referenceCount > 0);
++            inline bool Decrement(const uint32_t dropCount) {
++                ASSERT((_referenceCount & 0x7FFFFFFF) >= dropCount);
++                _referenceCount = ((_referenceCount & 0x7FFFFFFF) - dropCount) | (_referenceCount & 0x80000000);
++                return((_referenceCount & 0x7FFFFFFF) > 0);
+             }
+ #ifdef __DEBUG__
+             bool Flushed() const {
+-                return (_referenceCount == 0);
++                return ((_referenceCount & 0x7FFFFFFF) == 0);
+             }
+ #endif
+ 
+diff --git a/Source/com/IUnknown.h b/Source/com/IUnknown.h
+index 41021124..89799c25 100644
+--- a/Source/com/IUnknown.h
++++ b/Source/com/IUnknown.h
+@@ -191,10 +191,11 @@ namespace ProxyStub {
+ 
+             return(result);
+         }
+-        void AddRef() const {
++        uint32_t AddRef() const {
+             _adminLock.Lock();
+             _refCount++;
+             _adminLock.Unlock();
++	    return (Core::ERROR_NONE);
+         }
+         uint32_t Release() const {
+             uint32_t result = Core::ERROR_NONE;
+@@ -426,11 +427,11 @@ POP_WARNING()
+         // -------------------------------------------------------------------------------------------------------------------------------
+         // Applications calls to the Proxy
+         // -------------------------------------------------------------------------------------------------------------------------------
+-        virtual void AddRef() const override
++        uint32_t AddRef() const override
+         {
+-            _unknown.AddRef();
++            return (_unknown.AddRef());
+         }
+-        virtual uint32_t Release() const override
++        uint32_t Release() const override
+         {
+             uint32_t result = _unknown.Release();
+ 
+@@ -440,7 +441,7 @@ POP_WARNING()
+ 
+             return (result);
+         }
+-        virtual void* QueryInterface(const uint32_t interfaceNumber) override
++        void* QueryInterface(const uint32_t interfaceNumber) override
+         {
+             void* result = nullptr;
+ 
+diff --git a/Source/com/IteratorType.h b/Source/com/IteratorType.h
+index 65f4bdc6..175ba8fd 100644
+--- a/Source/com/IteratorType.h
++++ b/Source/com/IteratorType.h
+@@ -85,7 +85,7 @@ namespace RPC {
+         }
+ 
+     public:
+-        virtual void AddRef() const = 0;
++        virtual uint32_t AddRef() const = 0;
+         virtual uint32_t Release() const = 0;
+ 
+         virtual bool IsValid() const override
+diff --git a/Source/core/IPCConnector.h b/Source/core/IPCConnector.h
+index 0e1a9817..df7d7070 100644
+--- a/Source/core/IPCConnector.h
++++ b/Source/core/IPCConnector.h
+@@ -286,8 +286,8 @@ namespace Core {
+             ~RawSerializedType() override = default;
+ 
+         public:
+-            void AddRef() const override {
+-                _parent.AddRef();
++            uint32_t AddRef() const override {
++                return (_parent.AddRef());
+             }
+             uint32_t Release() const override {
+                 return(_parent.Release());
+diff --git a/Source/core/Portability.h b/Source/core/Portability.h
+index bb3d7bc3..4dac78c9 100644
+--- a/Source/core/Portability.h
++++ b/Source/core/Portability.h
+@@ -736,7 +736,7 @@ namespace Core {
+ 
+     struct EXTERNAL IReferenceCounted {
+         virtual ~IReferenceCounted() = default;
+-        virtual void AddRef() const = 0;
++        virtual uint32_t AddRef() const = 0;
+         virtual uint32_t Release() const = 0;
+     };
+ 
+@@ -843,7 +843,8 @@ namespace Core {
+         ERROR_CODE(ERROR_UNAUTHENTICATED, 42) \
+         ERROR_CODE(ERROR_NOT_EXIST, 43) \
+         ERROR_CODE(ERROR_NOT_SUPPORTED, 44) \
+-        ERROR_CODE(ERROR_INVALID_RANGE, 45)
++        ERROR_CODE(ERROR_INVALID_RANGE, 45) \
++	ERROR_CODE(ERROR_COMPOSIT_OBJECT, 46)
+ 
+     #define ERROR_CODE(CODE, VALUE) CODE = VALUE,
+ 
+diff --git a/Source/core/Proxy.h b/Source/core/Proxy.h
+index 5d207dee..ccb514c7 100644
+--- a/Source/core/Proxy.h
++++ b/Source/core/Proxy.h
+@@ -118,12 +118,14 @@ PUSH_WARNING(DISABLE_WARNING_MULTPILE_INHERITENCE_OF_BASE_CLASS)
+             }
+ 
+         public:
+-            void AddRef() const override
++            uint32_t AddRef() const override
+             {
+                 if (_refCount == 1) {
+                     const_cast<ProxyObject<CONTEXT>*>(this)->__Acquire();
+                 }
+                 _refCount++;
++
++		return (Core::ERROR_NONE);
+             }
+             uint32_t Release() const override
+             {
+@@ -493,12 +495,12 @@ POP_WARNING()
+ 
+                 return (result);
+             }
+-            inline void AddRef() const
++            inline uint32_t AddRef() const
+             {
+                 // Only allowed on valid objects.
+                 ASSERT(_refCount != nullptr);
+ 
+-                _refCount->AddRef();
++                return (_refCount->AddRef());
+             }
+             inline bool operator==(const ProxyType<CONTEXT>& a_RHS) const
+             {
+diff --git a/Source/core/Services.h b/Source/core/Services.h
+index 2cef9445..f0c44887 100644
+--- a/Source/core/Services.h
++++ b/Source/core/Services.h
+@@ -107,9 +107,10 @@ namespace Core {
+             ASSERT((callback == nullptr) ^ (_callback == nullptr));
+             _callback = callback;
+         }
+-        void AddRef() const
++        uint32_t AddRef() const
+         {
+             Core::InterlockedIncrement(_instanceCount);
++	     return (Core::ERROR_COMPOSIT_OBJECT);
+         }
+         uint32_t Release() const
+         {
+@@ -213,20 +214,31 @@ namespace Core {
+         {
+             REPORT_OUTOFBOUNDS_WARNING(WarningReporting::SinkStillHasReference, _referenceCount);
+ 
++	    fprintf(stderr,"===>>> Sink reference count while destructing = [%u]\n", _referenceCount);
++
+             if (_referenceCount != 0) {
+-                // This is probably due to the fact that the "other" side killed the connection, we need to
+-                // Remove our selves at the COM Administrator map.. no need to signal Releases on behalf of the dropped connection anymore..
+-                TRACE_L1("Oops this is scary, destructing a (%s) sink that still is being refered by something", typeid(ACTUALSINK).name());
++		// Since this is a Composit of a larger object, it could be that the reference count has
++		// not reached 0. This can happen if a process that has a reference to this SinkType (e.g.
++		// a registered notification) crashed before it could unregister this notification. Due to
++		// the failure of this unregistering and the composit not being recovered through the COMRPC
++		// framework, the _referenceCount might be larger than 0.
++		// No need to worry if it is caused by a crashing process as this sink gets destroyed by the 
++		// owning object anyway (hence why you see this printf :-) ) but under normal conditions, 
++		// this TRACE should *not* be visible!!! If you also see it in happy-day scenarios there 
++		// is an unbalanced AddRef/Release in your code and you should take action !!!
++		TRACE_L1("Oops this might be scary, destructing a (%s) sink that still is being refered by something", typeid(ACTUALSINK).name());
+             }
+         }
+ 
+     public:
+-        virtual void AddRef() const
++        virtual uint32_t AddRef() const
+         {
+             Core::InterlockedIncrement(_referenceCount);
++	    return (Core::ERROR_COMPOSIT_OBJECT);
+         }
+         virtual uint32_t Release() const
+         {
++	    ASSERT (_referenceCount > 0);
+             Core::InterlockedDecrement(_referenceCount);
+             return (Core::ERROR_NONE);
+         }
+diff --git a/Source/processcontainers/ProcessContainer.h b/Source/processcontainers/ProcessContainer.h
+index a75ad5e3..4e43e5a5 100644
+--- a/Source/processcontainers/ProcessContainer.h
++++ b/Source/processcontainers/ProcessContainer.h
+@@ -29,7 +29,7 @@ namespace ProcessContainers {
+     public:
+         ~INetworkInterfaceIterator() override = default;
+ 
+-        // Return interface name (eg. veth0)
++        // Return interface name (eg. eth0)
+         virtual string Name() const = 0;
+ 
+         // Return numver of ip addresses assigned to the interface
+diff --git a/Source/processcontainers/common/BaseContainerIterator.h b/Source/processcontainers/common/BaseContainerIterator.h
+index 1f1f36e5..f736abc1 100644
+--- a/Source/processcontainers/common/BaseContainerIterator.h
++++ b/Source/processcontainers/common/BaseContainerIterator.h
+@@ -35,7 +35,7 @@ namespace ProcessContainers {
+ 
+         ~BaseContainerIterator() override = default;
+ 
+-        virtual bool Next() override
++        bool Next() override
+         {
+             if (_current == UINT32_MAX)
+                 _current = 0;
+diff --git a/Source/processcontainers/common/BaseRefCount.h b/Source/processcontainers/common/BaseRefCount.h
+index 257a5016..dacd00f7 100644
+--- a/Source/processcontainers/common/BaseRefCount.h
++++ b/Source/processcontainers/common/BaseRefCount.h
+@@ -32,9 +32,10 @@ namespace ProcessContainers {
+         {
+         }
+ 
+-        void AddRef() const override
++        uint32_t AddRef() const override
+         {
+             Core::InterlockedIncrement(_refCount);
++	    return(Core::ERROR_NONE);
+         }
+ 
+         uint32_t Release() const override
+diff --git a/Source/processcontainers/implementations/AWCImplementation/AWCImplementation.cpp b/Source/processcontainers/implementations/AWCImplementation/AWCImplementation.cpp
+index 2f947c2b..7a253764 100644
+--- a/Source/processcontainers/implementations/AWCImplementation/AWCImplementation.cpp
++++ b/Source/processcontainers/implementations/AWCImplementation/AWCImplementation.cpp
+@@ -74,7 +74,6 @@ namespace ProcessContainers {
+         , _pid(0)
+         , _runId(-1)
+         , _appState(awc::AWC_STATE_UNKNOWN)
+-        , _referenceCount(1)
+         , _client(client)
+         , _notifier(notifier)
+         , _mutex()
+@@ -204,20 +203,17 @@ namespace ProcessContainers {
+         return result;
+     }
+ 
+-    void AWCContainer::AddRef() const
++    uint32_t AWCContainer::AddRef() const
+     {
+         TRACE_L3("%s _name=%s", _TRACE_FUNCTION_, _name.c_str());
+-        WPEFramework::Core::InterlockedIncrement(_referenceCount);
++	return(BaseRefCount<IContainer>::AddRef());
+     }
+ 
+     uint32_t AWCContainer::Release() const
+     {
+-        TRACE_L3("%s _name=%s", _TRACE_FUNCTION_, _name.c_str());
+-        uint32_t retval = WPEFramework::Core::ERROR_NONE;
+-        if (WPEFramework::Core::InterlockedDecrement(_referenceCount) == 0) {
+-            delete this;
+-            retval = WPEFramework::Core::ERROR_DESTRUCTION_SUCCEEDED;
+-        }
++	uint32_t retVal = BaseRefCount<IContainer>::Release();
++
++	TRACE_L3("%s _name=%s result=%d", _TRACE_FUNCTION_, _name.c_str(), retVal);
+         return retval;
+     }
+ 
+diff --git a/Source/processcontainers/implementations/AWCImplementation/AWCImplementation.h b/Source/processcontainers/implementations/AWCImplementation/AWCImplementation.h
+index 961ec25d..3bbec51b 100644
+--- a/Source/processcontainers/implementations/AWCImplementation/AWCImplementation.h
++++ b/Source/processcontainers/implementations/AWCImplementation/AWCImplementation.h
+@@ -73,7 +73,7 @@ namespace ProcessContainers {
+         bool Start(const string& command, ProcessContainers::IStringIterator& parameters) override;
+         bool Stop(const uint32_t timeout /*ms*/) override;
+ 
+-        void AddRef() const override;
++        uint32_t AddRef() const override;
+         uint32_t Release() const override;
+         void notifyStateChange(int req_id, awc::awc_app_state_t app_state, int status, unsigned int pid) override;
+ 
+@@ -82,7 +82,6 @@ namespace ProcessContainers {
+         uint32_t _pid;
+         int _runId;
+         awc::awc_app_state_t _appState;
+-        mutable uint32_t _referenceCount;
+         awc::AWCClient * _client;
+         AWCStateChangeNotifier * _notifier;
+         mutable std::mutex _mutex;
+diff --git a/Source/processcontainers/implementations/LXCImplementation/LXCImplementation.cpp b/Source/processcontainers/implementations/LXCImplementation/LXCImplementation.cpp
+index cd46062a..0ac72fcb 100644
+--- a/Source/processcontainers/implementations/LXCImplementation/LXCImplementation.cpp
++++ b/Source/processcontainers/implementations/LXCImplementation/LXCImplementation.cpp
+@@ -173,7 +173,6 @@ namespace ProcessContainers {
+         , _lxcPath(lxcPath)
+         , _containerLogDir(containerLogDir)
+         , _adminLock()
+-        , _referenceCount(1)
+         , _lxcContainer(lxcContainer)
+     {
+         Config config;
+@@ -402,23 +401,19 @@ namespace ProcessContainers {
+         return result;
+     }
+ 
+-    void LXCContainer::AddRef() const
++    uint32_t LXCContainer::AddRef() const
+     {
+-        WPEFramework::Core::InterlockedIncrement(_referenceCount);
+         lxc_container_get(_lxcContainer);
++	return(BaseRefCount<IContainer>::AddRef());
+     }
+ 
+     uint32_t LXCContainer::Release() const
+     {
+-        uint32_t retval = WPEFramework::Core::ERROR_NONE;
+ 
+         uint32_t lxcresult = lxc_container_put(_lxcContainer);
+-        if (WPEFramework::Core::InterlockedDecrement(_referenceCount) == 0) {
+-            ASSERT(lxcresult == 1); // if 1 is returned, lxc also released the container
+ 
+-            delete this;
+-            retval = WPEFramework::Core::ERROR_DESTRUCTION_SUCCEEDED;
+-        }
++	uint32_t retVal = BaseRefCount<IContainer>::Release();
++	ASSERT((retval != WPEFramework::Core::ERROR_DESTRUCTION_SUCCEEDED) || (lxcresult == 1)); // if 1 is returned, lxc also released the container
+         return retval;
+     }
+ 
+diff --git a/Source/processcontainers/implementations/LXCImplementation/LXCImplementation.h b/Source/processcontainers/implementations/LXCImplementation/LXCImplementation.h
+index 29f1a582..6a23be74 100644
+--- a/Source/processcontainers/implementations/LXCImplementation/LXCImplementation.h
++++ b/Source/processcontainers/implementations/LXCImplementation/LXCImplementation.h
+@@ -112,7 +112,7 @@ namespace ProcessContainers {
+         bool Start(const string& command, ProcessContainers::IStringIterator& parameters) override;
+         bool Stop(const uint32_t timeout /*ms*/) override;
+ 
+-        void AddRef() const override;
++        uint32_t AddRef() const override;
+         uint32_t Release() const override;
+ 
+     protected:
+@@ -124,7 +124,6 @@ namespace ProcessContainers {
+         string _lxcPath;
+         string _containerLogDir;
+         mutable Core::CriticalSection _adminLock;
+-        mutable uint32_t _referenceCount;
+         LxcContainerType* _lxcContainer;
+ #ifdef __DEBUG__
+         bool _attach;
