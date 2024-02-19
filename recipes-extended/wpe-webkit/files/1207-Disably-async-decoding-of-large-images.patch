@@ -1,0 +1,31 @@
+From 8447e6a62b0fd4d03d7393e5e065d8fd2ac3e675 Mon Sep 17 00:00:00 2001
+From: Miguel Gomez <magomez@igalia.com>
+Date: Wed, 14 Feb 2024 14:33:00 +0100
+Subject: [PATCH 2/3] [1270] Disably async decoding of large images
+
+---
+ Source/WTF/Scripts/Preferences/WebPreferences.yaml | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/Source/WTF/Scripts/Preferences/WebPreferences.yaml b/Source/WTF/Scripts/Preferences/WebPreferences.yaml
+index 84f1f7e062cf..341aeabd5579 100644
+--- a/Source/WTF/Scripts/Preferences/WebPreferences.yaml
++++ b/Source/WTF/Scripts/Preferences/WebPreferences.yaml
+@@ -1142,11 +1142,11 @@ LargeImageAsyncDecodingEnabled:
+   type: bool
+   defaultValue:
+     WebKitLegacy:
+-      default: true
++      default: false
+     WebKit:
+-      default: true
++      default: false
+     WebCore:
+-      default: true
++      default: false
+ 
+ LayoutFallbackWidth:
+   type: uint32_t
+-- 
+2.17.1
+

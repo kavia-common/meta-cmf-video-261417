@@ -1,0 +1,102 @@
+From a8e05c11ccba9e338c42c8a3d333bedde2e59112 Mon Sep 17 00:00:00 2001
+From: Jacek Manko <jacek.manko@consult.red>
+Date: Thu, 24 Aug 2023 18:00:17 +0200
+Subject: [PATCH] Reduce gstqueue2 size for shoutcast streams
+
+Workaround for long buffering times
+---
+ .../gstreamer/MediaPlayerPrivateGStreamer.cpp | 33 +++++++++++++++++++
+ .../gstreamer/MediaPlayerPrivateGStreamer.h   |  8 +++++
+ 2 files changed, 41 insertions(+)
+
+diff --git a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+index 2ef7fc5b3da2c..d792da517d87b 100644
+--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+@@ -357,6 +357,10 @@ void MediaPlayerPrivateGStreamer::load(const String& urlString)
+     m_areVolumeAndMuteInitialized = false;
+     m_hasTaintedOrigin = std::nullopt;
+ 
++#if PLATFORM(BCM_NEXUS) || PLATFORM(BROADCOM)
++    m_isShoutcastStreaming = false;
++#endif // PLATFORM(BCM_NEXUS) || PLATFORM(BROADCOM)
++
+     if (!m_isDelayingLoad)
+         commitLoad();
+ }
+@@ -1896,6 +1900,12 @@ void MediaPlayerPrivateGStreamer::handleMessage(GstMessage* message)
+         }
+ #endif
+ 
++#if PLATFORM(BCM_NEXUS) || PLATFORM(BROADCOM)
++        if (currentState == GST_STATE_NULL && newState == GST_STATE_READY && g_strstr_len(GST_MESSAGE_SRC_NAME(message), 8, "icydemux")) {
++            m_isShoutcastStreaming = true;
++        }
++#endif // PLATFORM(BCM_NEXUS) || PLATFORM(BROADCOM)
++
+         if (!messageSourceIsPlaybin || m_isDelayingLoad)
+             break;
+ 
+@@ -2079,6 +2089,13 @@ void MediaPlayerPrivateGStreamer::processBufferingStats(GstMessage* message)
+     gst_message_parse_buffering(message, &percentage);
+ 
+     updateBufferingStatus(mode, percentage);
++
++#if PLATFORM(BCM_NEXUS) || PLATFORM(BROADCOM)
++    if (m_isShoutcastStreaming) {
++        GstObject *queue2 = GST_MESSAGE_SRC(message);
++        tryReduceQueueSize(queue2);
++    }
++#endif // PLATFORM(BCM_NEXUS) || PLATFORM(BROADCOM)
+ }
+ 
+ void MediaPlayerPrivateGStreamer::updateMaxTimeLoaded(double percentage)
+@@ -4514,6 +4531,22 @@ void MediaPlayerPrivateGStreamer::checkPlayingConsistency()
+     }
+ }
+ 
++#if PLATFORM(BCM_NEXUS) || PLATFORM(BROADCOM)
++void MediaPlayerPrivateGStreamer::tryReduceQueueSize(GstObject* queue)
++{
++    guint max_size_bytes = 0;
++    g_object_get(queue, "max-size-bytes", &max_size_bytes, NULL);
++
++    // For some specific aac shoutcast streams mpegaudioparse plugin is not attached to pipeline and in consequence bitstream
++    // value cannot be correctly calculated. UriDecodeBin is setting queue size based on that bitstream value.
++    // Let's reduce for those specific audio streams queue size to reasonable size
++    if (max_size_bytes >= 2097152) {
++         GST_DEBUG("Hardcode queue max size\n");
++         g_object_set(queue, "max-size-bytes", 16000, NULL);
++    }
++}
++#endif // PLATFORM(BCM_NEXUS) || PLATFORM(BROADCOM)
++
+ }
+ 
+ #endif // USE(GSTREAMER)
+diff --git a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h
+index fcb526a9d379b..a9a17a9ded5b1 100644
+--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h
++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h
+@@ -544,6 +544,10 @@ class MediaPlayerPrivateGStreamer : public MediaPlayerPrivateInterface
+     void configureMediaStreamAudioTracks();
+     void invalidateCachedPositionOnNextIteration() const;
+ 
++#if PLATFORM(BCM_NEXUS) || PLATFORM(BROADCOM)
++    void tryReduceQueueSize(GstObject* queue);
++#endif // PLATFORM(BCM_NEXUS) || PLATFORM(BROADCOM)
++
+     Atomic<bool> m_isPlayerShuttingDown;
+     GRefPtr<GstElement> m_textSink;
+     GUniquePtr<GstStructure> m_mediaLocations;
+@@ -659,6 +663,10 @@ class MediaPlayerPrivateGStreamer : public MediaPlayerPrivateInterface
+     // Specific to MediaStream playback.
+     MediaTime m_startTime;
+     MediaTime m_pausedTime;
++
++#if PLATFORM(BCM_NEXUS) || PLATFORM(BROADCOM)
++    bool m_isShoutcastStreaming = false;
++#endif // PLATFORM(BCM_NEXUS) || PLATFORM(BROADCOM)
+ };
+ 
+ }
