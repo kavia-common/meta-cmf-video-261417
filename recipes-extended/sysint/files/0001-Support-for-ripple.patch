@@ -1,19 +1,30 @@
+From 73ba85d8718f781bacec991a420fbae963cdee67 Mon Sep 17 00:00:00 2001
+From: Jenkins Slave <jenkins@code.rdkcentral.com>
+Date: Fri, 17 Nov 2023 11:09:37 +0000
+Subject: [PATCH] Support-for-ripple
+
+Change-Id: Ib96f5cfc91df2f5c59e470afd306a86e30caa09b
+---
+ etc/logRotate.properties | 3 +++
+ lib/rdk/dumpLogs.sh      | 3 +++
+ 2 files changed, 6 insertions(+)
+
 diff --git a/etc/logRotate.properties b/etc/logRotate.properties
-index 10c4166..52e093f 100755
+index 8edc628..f903c0e 100755
 --- a/etc/logRotate.properties
 +++ b/etc/logRotate.properties
-@@ -126,6 +126,9 @@ rtkafwlicensechecklog=$LOG_PATH/rtk_afw_license_check.log
- remoteDebuggerLog=$LOG_PATH/remote-debugger.log
+@@ -127,6 +127,9 @@ remoteDebuggerLog=$LOG_PATH/remote-debugger.log
  sslendpointsLog=$LOG_PATH/sslendpoints.log
  telemetry2Log=$LOG_PATH/telemetry2_0.txt.0
-+rippleLog=$LOG_PATH/ripple.log
+ rippleLog=$LOG_PATH/ripple.log
 +rippleLogRotateCount=2
 +rippleLogRotateSize=256000
++
  
  if [ "$DOBBY_ENABLED" == "true" ];then
          dobbyLog=$LOG_PATH/dobby.log
 diff --git a/lib/rdk/dumpLogs.sh b/lib/rdk/dumpLogs.sh
-index 48e6c8a..2231b43 100755
+index 794760b..5307425 100755
 --- a/lib/rdk/dumpLogs.sh
 +++ b/lib/rdk/dumpLogs.sh
 @@ -80,6 +80,9 @@ else
@@ -26,3 +37,6 @@ index 48e6c8a..2231b43 100755
  if [ "${DEVICE_TYPE}" = "mediaclient" ]; then
      ocapdaemonlist=(rmfstreamer)
      ocaplogname="${log_prefix}/rmfstr_log.txt"
+-- 
+2.37.3
+
