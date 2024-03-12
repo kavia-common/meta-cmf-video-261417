@@ -10,6 +10,7 @@ def get_lisa_dac_config(d):
         'brcm972180hbc': ('7218c', '1.0.0-41abf2fba994b2d04baedeca6d5adf097ece9f79-dbg'),
         'brcm972127ott': ('72127ott', ''),
         'ah212': ('ah212', '1.0.0-aaa9510325f054535768497092c973872d44fef3-dbg'),
+        'at301': ('ah212', '1.0.0-aaa9510325f054535768497092c973872d44fef3-dbg'),
         'hp44h': ('ah212', '1.0.0-aaa9510325f054535768497092c973872d44fef3-dbg'),
         'ap222': ('ap222', '1.0.0-8d58497b284a33438d8c3a6e727caba1ac6ff5c8-dbg'),
         'mediabox': ('rtd1319', '1.0.0-de43b2c138d739b6fc199deb2282c482935d73af-dbg'),
