@@ -1,0 +1,254 @@
+From 9d718e6514f589608ef023f225b41789d12371db Mon Sep 17 00:00:00 2001
+From: evelum102 <Ezhilarasi_Velumani@comcast.com>
+Date: Mon, 9 Oct 2023 11:30:59 +0000
+Subject: [PATCH 1/2] RDKTV-25106: RDKShell to use Initialize() and
+ DeInitialize() function
+
+Reason for change:removing activation patch from thunder Fix above issue: plugin statechange will happen correctly Test Procedure: Build and verify.
+Risks: High
+Priority: P1
+Signed-off-by: Ezhilarasi Velumani Ezhilarasi_Velumani@comcast.com
+---
+ RDKShell/RDKShell.cpp | 118 +++++++++++++++++++++++++++++++++++++++---
+ RDKShell/RDKShell.h   |   4 ++
+ 2 files changed, 116 insertions(+), 6 deletions(-)
+
+diff --git a/RDKShell/RDKShell.cpp b/RDKShell/RDKShell.cpp
+index 75d26abb2..e68f36eda 100755
+--- a/RDKShell/RDKShell.cpp
++++ b/RDKShell/RDKShell.cpp
+@@ -1029,10 +1029,114 @@ namespace WPEFramework {
+ 	    return ignoreLaunch;
+ 	}
+ 
++	void RDKShell::MonitorClients::handleInitialize(PluginHost::IShell* service)
++        {
++                if(service)
++                {
++                   std::string configLine = service->ConfigLine();
++                   if (configLine.empty())
++                   {
++                       return;
++                   }
++                   JsonObject serviceConfig = JsonObject(configLine.c_str());
++                   if (serviceConfig.HasLabel("clientidentifier"))
++                   {
++                       std::string clientidentifier = serviceConfig["clientidentifier"].String();
++                      std::string serviceCallsign = service->Callsign();
++                       if ((serviceCallsign == RESIDENTAPP_CALLSIGN) && ignoreResidentAppLaunch())
++                       {
++                           std::cout << "Resident app activation early !!! " << std::endl;
++                           return;
++                       }
++                       if (!isClientExists(serviceCallsign))
++                       {
++                           std::shared_ptr<CreateDisplayRequest> request = std::make_shared<CreateDisplayRequest>(serviceCallsign, clientidentifier);
++                           gRdkShellMutex.lock();
++                           gCreateDisplayRequests.push_back(request);
++                           gRdkShellMutex.unlock();
++                           sem_wait(&request->mSemaphore);
++                       }
++                       gRdkShellMutex.lock();
++                       RdkShell::CompositorController::addListener(clientidentifier, mShell.mEventListener);
++                       gRdkShellMutex.unlock();
++                       gPluginDataMutex.lock();
++                       std::string className = service->ClassName();
++                       PluginData pluginData;
++                       pluginData.mClassName = className;
++                       if (gActivePluginsData.find(serviceCallsign) == gActivePluginsData.end())
++                       {
++                           gActivePluginsData[serviceCallsign] = pluginData;
++                       }
++                       gPluginDataMutex.unlock();
++                   }
++                }
++           }
++
++        void  RDKShell::MonitorClients::handleActivated(PluginHost::IShell* service)
++        {
++                if(service)
++                {
++                        if(service->Callsign() == RESIDENTAPP_CALLSIGN)
++                        {
++                                bool ignoreLaunch = ignoreResidentAppLaunch(true);
++                                if (ignoreLaunch)
++                                {
++                                  std::cout << "deactivating resident app as factory mode is set" << std::endl;
++                                  JsonObject destroyRequest;
++                                 destroyRequest["callsign"] = "ResidentApp";
++                                  RDKShellApiRequest apiRequest;
++                                  apiRequest.mName = "destroy";
++                                  apiRequest.mRequest = destroyRequest;
++                                  RDKShell* rdkshellPlugin = RDKShell::_instance;
++                                   rdkshellPlugin->launchRequestThread(apiRequest);
++                                }
++                        }
++                        else if(service->Callsign() == PERSISTENT_STORE_CALLSIGN && !sPersistentStoreFirstActivated)
++                        {
++                                std::cout << "persistent store activated\n";
++                                gRdkShellMutex.lock();
++                                sPersistentStoreFirstActivated = true;
++                                gRdkShellMutex.unlock();
++                        }
++                        else if(service->Callsign() == SYSTEM_SERVICE_CALLSIGN)
++                        {
++                                RDKShellApiRequest apiRequest;
++                        apiRequest.mName = "susbscribeSystemEvent";
++                        RDKShell* rdkshellPlugin = RDKShell::_instance;
++                        rdkshellPlugin->launchRequestThread(apiRequest);
++                        }
++                }
++        }
++
+         void RDKShell::MonitorClients::handleDeactivated(PluginHost::IShell* service)
+         {
+             if (service)
+             {
++		 gLaunchDestroyMutex.lock();
++                if (gDestroyApplications.find(service->Callsign()) == gDestroyApplications.end())
++                {
++                     gExternalDestroyApplications[service->Callsign()] = true;
++                }
++                    gLaunchDestroyMutex.unlock();
++                    StateControlNotification* notification = nullptr;
++                    gPluginDataMutex.lock();
++                    auto notificationIt = gStateNotifications.find(service->Callsign());
++                    if (notificationIt != gStateNotifications.end())
++                    {
++                        notification = notificationIt->second;
++                        gStateNotifications.erase(notificationIt);
++                    }
++                    gPluginDataMutex.unlock();
++                    if (notification)
++                    {
++                        PluginHost::IStateControl* stateControl(service->QueryInterface<PluginHost::IStateControl>());
++                        if (stateControl != nullptr)
++                        {
++                            stateControl->Unregister(notification);
++                            stateControl->Release();
++                        }
++                        notification->Release();
++                    }
+                 gExitReasonMutex.lock();
+                 gApplicationsExitReason[service->Callsign()] = AppLastExitReason::DEACTIVATED;
+ 
+@@ -1283,23 +1387,25 @@ namespace WPEFramework {
+         }
+ 
+ #ifdef USE_THUNDER_R4
+-       void RDKShell::MonitorClients::Activation(const string& callsign, PluginHost::IShell* service)
++	void RDKShell::MonitorClients::Initialize(VARIABLE_IS_NOT_USED const string& callsign, VARIABLE_IS_NOT_USED PluginHost::IShell* service)
+        {
+-           StateChange(service);
++             handleInitialize(service);
+        }
++       void RDKShell::MonitorClients::Activation(const string& callsign, PluginHost::IShell* service)
++       {}
+        void RDKShell::MonitorClients::Activated(const string& callsign, PluginHost::IShell* service)
+        {
+-            StateChange(service);
++	    handleActivated(service);
+        }
+        void RDKShell::MonitorClients::Deactivation(const string& callsign, PluginHost::IShell* service)
+-       {
+-           StateChange(service);
+-       }
++       {}
+        void RDKShell::MonitorClients::Deactivated(const string& callsign, PluginHost::IShell* service)
+        {
+             //StateChange(service);
+             handleDeactivated(service);
+        }
++        void RDKShell::MonitorClients::Deinitialized(VARIABLE_IS_NOT_USED const string& callsign, VARIABLE_IS_NOT_USED PluginHost::IShell* service)
++       {}
+        void RDKShell::MonitorClients::Unavailable(const string& callsign, PluginHost::IShell* service)
+        {}
+ #endif /* USE_THUNDER_R4 */
+diff --git a/RDKShell/RDKShell.h b/RDKShell/RDKShell.h
+index a62aa5c39..9427229c0 100755
+--- a/RDKShell/RDKShell.h
++++ b/RDKShell/RDKShell.h
+@@ -414,12 +414,16 @@ namespace WPEFramework {
+ 
+               private:
+                   virtual void StateChange(PluginHost::IShell* shell);
++		  void handleInitialize(PluginHost::IShell* shell);
++                  void handleActivated(PluginHost::IShell* shell);
+                   void handleDeactivated(PluginHost::IShell* shell);
+ #ifdef USE_THUNDER_R4
++		  virtual void Initialize(VARIABLE_IS_NOT_USED const string& callsign, VARIABLE_IS_NOT_USED PluginHost::IShell* plugin);
+                   virtual void Activation(const string& name, PluginHost::IShell* plugin);
+                   virtual void Deactivation(const string& name, PluginHost::IShell* plugin);
+                   virtual void  Activated(const string& callSign,  PluginHost::IShell* plugin);
+                   virtual void  Deactivated(const string& callSign,  PluginHost::IShell* plugin);
++		  virtual void Deinitialized(VARIABLE_IS_NOT_USED const string& callsign, VARIABLE_IS_NOT_USED PluginHost::IShell* plugin);
+                   virtual void  Unavailable(const string& callSign,  PluginHost::IShell* plugin);
+ #endif /* USE_THUNDER_R4 */
+               private:
+
+From c8666c7f9223fdc5fe681f31a8dd1ee6bf98ed77 Mon Sep 17 00:00:00 2001
+From: Andrzej Surdej <Andrzej_Surdej@comcast.com>
+Date: Wed, 8 Nov 2023 13:06:39 +0000
+Subject: [PATCH 2/2] [RDKShell] RDKTV-26298: Split part of Deactivated into
+ Deinitialized
+
+With Thunder R4 Deactivated notification comes very early,
+before plugin destruction (Deactivation state in R2).
+As a result RDKShell destroys compositor for running plugin
+(like WebKit browser).
+This change moves previous "Deactivated" state handling
+code into Deinitialized that is called after plugin destruction.
+---
+ RDKShell/RDKShell.cpp | 11 ++++++++++-
+ RDKShell/RDKShell.h   |  1 +
+ 2 files changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/RDKShell/RDKShell.cpp b/RDKShell/RDKShell.cpp
+index e68f36eda..99df43786 100755
+--- a/RDKShell/RDKShell.cpp
++++ b/RDKShell/RDKShell.cpp
+@@ -1155,7 +1155,13 @@ namespace WPEFramework {
+                     gApplicationsExitReason[service->Callsign()] = AppLastExitReason::CRASH;
+                 }
+                 gExitReasonMutex.unlock();
++            }
++        }
+ 
++        void RDKShell::MonitorClients::handleDeinitialized(PluginHost::IShell* service)
++        {
++            if (service)
++            {
+                 std::string configLine = service->ConfigLine();
+                 if (configLine.empty())
+                 {
+@@ -1203,6 +1209,7 @@ namespace WPEFramework {
+             }
+         }
+ 
++
+         void RDKShell::MonitorClients::StateChange(PluginHost::IShell* service)
+         {
+             if (service)
+@@ -1405,7 +1412,9 @@ namespace WPEFramework {
+             handleDeactivated(service);
+        }
+         void RDKShell::MonitorClients::Deinitialized(VARIABLE_IS_NOT_USED const string& callsign, VARIABLE_IS_NOT_USED PluginHost::IShell* service)
+-       {}
++        {
++            handleDeinitialized(service);
++        }
+        void RDKShell::MonitorClients::Unavailable(const string& callsign, PluginHost::IShell* service)
+        {}
+ #endif /* USE_THUNDER_R4 */
+diff --git a/RDKShell/RDKShell.h b/RDKShell/RDKShell.h
+index 9427229c0..3b8ee5d32 100755
+--- a/RDKShell/RDKShell.h
++++ b/RDKShell/RDKShell.h
+@@ -417,6 +417,7 @@ namespace WPEFramework {
+ 		  void handleInitialize(PluginHost::IShell* shell);
+                   void handleActivated(PluginHost::IShell* shell);
+                   void handleDeactivated(PluginHost::IShell* shell);
++                  void handleDeinitialized(PluginHost::IShell* shell);
+ #ifdef USE_THUNDER_R4
+ 		  virtual void Initialize(VARIABLE_IS_NOT_USED const string& callsign, VARIABLE_IS_NOT_USED PluginHost::IShell* plugin);
+                   virtual void Activation(const string& name, PluginHost::IShell* plugin);

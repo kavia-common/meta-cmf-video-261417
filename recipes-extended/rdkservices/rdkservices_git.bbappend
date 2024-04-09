@@ -11,6 +11,7 @@ SRC_URI[4275_patch.sha256sum] = "412e145780a3a3e996aad3d23540c386d824372b432b2a6
 SRC_URI += " file://0006-HdmiCec_2-add-conf-in.patch"
 SRC_URI += " file://BCM72180-895-Add-DTV-conf-in.patch"
 SRC_URI += " file://rdkshell-changes-crash.patch"
+SRC_URI += " file://PR_4799_RDKSHell_init_deinit_notis.patch"
 
 
 inherit coverity
