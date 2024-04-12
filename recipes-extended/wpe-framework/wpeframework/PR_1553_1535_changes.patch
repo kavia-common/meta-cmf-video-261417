@@ -1,0 +1,721 @@
+diff --git a/Source/com/Administrator.cpp b/Source/com/Administrator.cpp
+index dfab6cdd..5357d08d 100644
+--- a/Source/com/Administrator.cpp
++++ b/Source/com/Administrator.cpp
+@@ -29,6 +29,9 @@ namespace RPC {
+         , _proxy()
+         , _factory(8)
+         , _channelProxyMap()
++        , _channelReferenceMap()
++        , _danglingProxies()
++        , _delegatedReleases(true)
+     {
+     }
+ 
+@@ -102,24 +105,25 @@ namespace RPC {
+         proxy->Complete(response);
+     }
+ 
+-    void Administrator::UnregisterProxy(const ProxyStub::UnknownProxy& proxy)
++    bool Administrator::UnregisterUnknownProxy(const ProxyStub::UnknownProxy& proxy)
+     {
++        bool removed = false;
++
+         _adminLock.Lock();
+ 
+-        ChannelMap::iterator index(_channelProxyMap.find(proxy.Channel().operator->()));
++        ChannelMap::iterator index(_channelProxyMap.find(proxy.LinkId()));
+ 
+         if (index != _channelProxyMap.end()) {
+-            ProxyList::iterator entry(index->second.begin());
++            Proxies::iterator entry(index->second.begin());
+             while ((entry != index->second.end()) && ((*entry) != &proxy)) {
+                 entry++;
+             }
+             if (entry != index->second.end()) {
+-		Core::IUnknown* unknown = (*entry)->Parent();
+                 index->second.erase(entry);
++                removed = true;
+                 if (index->second.size() == 0) {
+                     _channelProxyMap.erase(index);
+                 }
+-		unknown->Release();
+             } else {
+                 TRACE_L1("Could not find the Proxy entry to be unregistered in the channel list.");
+             }
+@@ -128,6 +132,44 @@ namespace RPC {
+         }
+ 
+         _adminLock.Unlock();
++
++        return removed;
++    }
++
++    void Administrator::UnregisterProxy(const ProxyStub::UnknownProxy& proxy)
++    {
++        _adminLock.Lock();
++
++        ChannelMap::iterator index(_channelProxyMap.find(proxy.LinkId()));
++
++        if (index != _channelProxyMap.end()) {
++            Proxies::iterator entry(index->second.begin());
++            while ((entry != index->second.end()) && ((*entry) != &proxy)) {
++                entry++;
++            }
++            if (entry != index->second.end()) {
++                Core::IUnknown* unknown = (*entry)->Parent();
++                index->second.erase(entry);
++                if (index->second.size() == 0) {
++                    _channelProxyMap.erase(index);
++                }
++                else {
++                    // If it is not found, check the dangling map
++                    Proxies::iterator index = std::find(_danglingProxies.begin(), _danglingProxies.end(), &proxy);
++
++                    if (index != _danglingProxies.end()) {
++                        _danglingProxies.erase(index);
++                    }
++                    else {
++                        TRACE_L1("Could not find the Proxy entry to be unregistered from a channel perspective.");
++                    }
++                }
++            }
++        } else {
++            TRACE_L1("Could not find the Proxy entry to be unregistered from a channel perspective.");
++        }
++
++        _adminLock.Unlock();
+     }
+ 
+     void Administrator::Invoke(Core::ProxyType<Core::IPCChannel>& channel, Core::ProxyType<InvokeMessage>& message)
+@@ -150,11 +192,9 @@ namespace RPC {
+         ProxyStub::UnknownProxy* result = nullptr;
+ 
+         _adminLock.Lock();
+-
+-        ChannelMap::iterator index(_channelProxyMap.find(channel.operator->()));
+-
++        ChannelMap::iterator index(_channelProxyMap.find(channel->LinkId()));
+         if (index != _channelProxyMap.end()) {
+-            ProxyList::iterator entry(index->second.begin());
++             Proxies::iterator entry(index->second.begin());
+             while ((entry != index->second.end()) && (((*entry)->InterfaceId() != id) || ((*entry)->Implementation() != impl))) {
+                 entry++;
+             }
+@@ -181,10 +221,10 @@ namespace RPC {
+ 
+             _adminLock.Lock();
+ 
+-            ChannelMap::iterator index(_channelProxyMap.find(channel.operator->()));
++            ChannelMap::iterator index(_channelProxyMap.find(channel->LinkId()));
+ 
+             if (index != _channelProxyMap.end()) {
+-                ProxyList::iterator entry(index->second.begin());
++                Proxies::iterator entry(index->second.begin());
+                 while ((entry != index->second.end()) && (((*entry)->InterfaceId() != id) || ((*entry)->Implementation() != impl))) {
+                     entry++;
+                 }
+@@ -210,7 +250,7 @@ namespace RPC {
+                     ASSERT(result != nullptr);
+ 
+                     // Register it as it is remotely registered :-)
+-                    _channelProxyMap[channel.operator->()].push_back(result);
++                    _channelProxyMap[channel->LinkId()].push_back(result);
+ 
+                     // This will increment the reference count to 2(one in the ChannelProxyMap and one in the QueryInterface ).
+                     interface = result->QueryInterface(id);
+@@ -232,11 +272,11 @@ namespace RPC {
+         if (reference != nullptr) {
+             _adminLock.Lock();
+ 
+-            ReferenceMap::iterator index = _channelReferenceMap.find(channel.operator->());
++            ReferenceMap::iterator index = _channelReferenceMap.find(channel->LinkId());
+ 
+             if (index == _channelReferenceMap.end()) {
+                 auto result = _channelReferenceMap.emplace(std::piecewise_construct,
+-                    std::forward_as_tuple(channel.operator->()),
++                    std::forward_as_tuple(channel->LinkId()),
+                     std::forward_as_tuple());
+                 result.first->second.emplace_back(id, reference);
+             } else {
+@@ -281,11 +321,11 @@ namespace RPC {
+         return(index != _stubs.end() ? index->second->Convert(rawImplementation) : nullptr);
+     }
+ 
+-    void Administrator::DeleteChannel(const Core::ProxyType<Core::IPCChannel>& channel, std::list<ProxyStub::UnknownProxy*>& pendingProxies)
++    void Administrator::DeleteChannel(const Core::ProxyType<Core::IPCChannel>& channel, Proxies& pendingProxies)
+     {
+         _adminLock.Lock();
+ 
+-        ReferenceMap::iterator remotes(_channelReferenceMap.find(channel.operator->()));
++        ReferenceMap::iterator remotes(_channelReferenceMap.find(channel->LinkId()));
+ 
+         if (remotes != _channelReferenceMap.end()) {
+             std::list<RecoverySet>::iterator loop(remotes->second.begin());
+@@ -310,20 +350,22 @@ namespace RPC {
+             _channelReferenceMap.erase(remotes);
+         }
+ 
+-        ChannelMap::iterator index(_channelProxyMap.find(channel.operator->()));
++        ChannelMap::iterator index(_channelProxyMap.find(channel->LinkId()));
+ 
+         if (index != _channelProxyMap.end()) {
+-            ProxyList::iterator loop(index->second.begin());
+-            while (loop != index->second.end()) {
+-                // There is a small possibility that the last reference to this proxy
+-                // interface is released in the same time before we report this interface
+-                // to be dead. So lets keep a refernce so we can work on a real object
+-                // still. This race condition, was observed by customer testing.
+-		(*loop)->Invalidate();
++            Proxies::iterator loop(index->second.begin());
++            for (auto entry : index->second) {
++                entry->Invalidate();
++                _danglingProxies.emplace_back(entry);
+ 
+-                loop++;
+             }
+-	    pendingProxies = std::move(index->second);
++            // The _channelProxyMap does have a reference for each Proxy it 
++            // holds, so it is safe to just move the vector from the map to
++            // the pendingProxies. The receiver of pendingProxies has to take
++            // care of releasing the last reference we, as administration layer
++            // hold upon this..
++            //pendingProxies.push_back(index->second);
++            pendingProxies = std::move(index->second);
+             _channelProxyMap.erase(index);
+         }
+ 
+@@ -332,6 +374,5 @@ namespace RPC {
+ 
+     /* static */ Administrator& Job::_administrator= Administrator::Instance();
+ 	/* static */ Core::ProxyPoolType<Job> Job::_factory(6);
+-
+ }
+ } // namespace Core
+diff --git a/Source/com/Administrator.h b/Source/com/Administrator.h
+index 8c794172..4fdc4146 100644
+--- a/Source/com/Administrator.h
++++ b/Source/com/Administrator.h
+@@ -41,6 +41,10 @@ namespace RPC {
+     enum { CommunicationBufferSize = 8120 }; // 8K :-)
+ 
+     class EXTERNAL Administrator {
++    public:
++        using Proxies = std::vector<ProxyStub::UnknownProxy*>;
++
++
+     private:
+         Administrator();
+         Administrator(const Administrator&) = delete;
+@@ -48,8 +52,11 @@ namespace RPC {
+ 
+         class RecoverySet {
+         public:
++
+             RecoverySet() = delete;
++            RecoverySet(RecoverySet&&) = delete;
+             RecoverySet(const RecoverySet&) = delete;
++            RecoverySet& operator= (RecoverySet&&) = delete;
+             RecoverySet& operator= (const RecoverySet&) = delete;
+ 
+             RecoverySet(const uint32_t id, Core::IUnknown* object)
+@@ -96,8 +103,8 @@ namespace RPC {
+         };
+ 
+         typedef std::list<ProxyStub::UnknownProxy*> ProxyList;
+-        typedef std::map<const Core::IPCChannel*, ProxyList> ChannelMap;
+-        typedef std::map<const Core::IPCChannel*, std::list< RecoverySet > > ReferenceMap;
++        using ChannelMap = std::unordered_map<uintptr_t, Proxies>;
++        using ReferenceMap = std::unordered_map<uintptr_t, std::list< RecoverySet > >;
+ 
+         struct EXTERNAL IMetadata {
+             virtual ~IMetadata() = default;
+@@ -178,7 +185,7 @@ namespace RPC {
+             return (_factory.Element());
+         }
+ 
+-        void DeleteChannel(const Core::ProxyType<Core::IPCChannel>& channel, std::list<ProxyStub::UnknownProxy*>& pendingProxies);
++        void DeleteChannel(const Core::ProxyType<Core::IPCChannel>& channel, Proxies& pendingProxies);
+ 
+         template <typename ACTUALINTERFACE>
+         ACTUALINTERFACE* ProxyFind(const Core::ProxyType<Core::IPCChannel>& channel, const Core::instance_id& impl)
+@@ -228,7 +235,7 @@ namespace RPC {
+         {
+             _adminLock.Lock();
+ 
+-            ReferenceMap::iterator index(_channelReferenceMap.find(channel.operator->()));
++            ReferenceMap::iterator index(_channelReferenceMap.find(channel->LinkId()));
+ 
+             if (index != _channelReferenceMap.end()) {
+                 std::list< RecoverySet >::iterator element(index->second.begin());
+@@ -255,6 +262,7 @@ namespace RPC {
+ 
+             _adminLock.Unlock();
+         }
++        bool UnregisterUnknownProxy(const ProxyStub::UnknownProxy& proxy);
+         void UnregisterProxy(const ProxyStub::UnknownProxy& proxy);
+         
+    private:
+@@ -272,6 +280,47 @@ namespace RPC {
+         Core::ProxyPoolType<InvokeMessage> _factory;
+         ChannelMap _channelProxyMap;
+         ReferenceMap _channelReferenceMap;
++        Proxies _danglingProxies;
++
++        // Delegated release, if enabled, will release references held by connections 
++        // that close but still have references on objects in this process space.
++        // Whenever an interface is exposed to the otherside over the channel, it is
++        // recorded with this channel, if we received an Addref from the other side
++        // to keep the object here alive.
++        // If the connection dies and the object is still in this recorded set, it 
++        // means it will never receive the Release for it. Effectively that will mean 
++        // we have a leak on this object, since the Addref was done on behalf of the 
++        // other side of the link but the Release will never follow...... Ooops...
++        // Since we have this administartion and we know the channels is closed, we 
++        // could potentially do the Release for the otherside since we knwo the channel
++        // went done. This is a very welcome feature but it was only introduced in
++        // Thunder R3.X. 
++        // One of the selling reasons of having garbage collected languages is that you 
++        // do not need to be aware of the lifetime of object. No need to pair Addrefs 
++        // with Releases and Mallocs with Free's or new's with deletes. 
++        // C++ languages however expect you to know the lifetime and we know that this
++        // is one of the most made mistakes. 
++        // As we value stability of software and hate debuging crashes if we move to
++        // a new release this feature of automatic cleanup can backfire. If the software
++        // (read plugins) are poorly designed/coded and have an incorrect lifetime 
++        // management or the plugin is *not* coded/designed for non-happy day scenarios,
++        // these plugins might have been running succesfully be the lack of this feature 
++        // (at the cost of a memory leak but that is not so visible). Turning on this 
++        // feature might correctly cleanup object that in the past where leaking and will
++        // now lead to segmentation faults.
++        // Typically the first suspect is than the *new* release. As we have seen very 
++        // creative plugin implementations and from a Thunder team we have a limit amount
++        // of resources to investigate all these creative ways of implementing the plugin
++        // we allow for a flag to turn this *very* usefull feature off. 
++        // Whenever, after an upgrade to this new release, unexpected crashes are reported
++        // with an out-of-process plugins, we will ask the plugin developper to retest but 
++        // than with this feature off (flag in the config, no rebuild required). If the
++        // crash can than nolonger be reproduced we suggest the plugin developper to 
++        // check the lifetime handling on all object in his plugin (AddRef/Releases) and
++        // check the code for cleaning up in case of unexpected out-of-process plugin part
++        // shutdown.
++        // If the same crash continues, please reach out to the Thunder team for assitance!  
++        bool _delegatedReleases;
+     };
+ 
+     class EXTERNAL Job : public Core::IDispatch {
+diff --git a/Source/com/Communicator.h b/Source/com/Communicator.h
+index 735c042c..c0249620 100644
+--- a/Source/com/Communicator.h
++++ b/Source/com/Communicator.h
+@@ -468,9 +468,10 @@ namespace RPC {
+     };
+ 
+     class EXTERNAL Communicator {
+-    protected:
+-        class ChannelLink;
+-
++        protected:
++            class ChannelLink;
++        public:
++            using Client = Core::IPCChannelServerType<ChannelLink, true>::Client;
+         class EXTERNAL RemoteConnection : public IRemoteConnection {
+         private:
+             friend class RemoteConnectionMap;
+@@ -1373,11 +1374,11 @@ POP_WARNING()
+     private:
+         void Closed(const Core::ProxyType<Core::IPCChannel>& channel)
+         {
+-            std::list<ProxyStub::UnknownProxy*> deadProxies;
++            Administrator::Proxies deadProxies;
+ 
+             RPC::Administrator::Instance().DeleteChannel(channel, deadProxies);
+ 
+-            std::list<ProxyStub::UnknownProxy*>::const_iterator loop(deadProxies.begin());
++            std::vector<ProxyStub::UnknownProxy*>::const_iterator loop(deadProxies.begin());
+             while (loop != deadProxies.end()) {
+                 Revoke((*loop)->Parent(), (*loop)->InterfaceId());
+ 
+diff --git a/Source/com/IUnknown.cpp b/Source/com/IUnknown.cpp
+index bc7be311..4c7a0cb8 100644
+--- a/Source/com/IUnknown.cpp
++++ b/Source/com/IUnknown.cpp
+@@ -19,20 +19,13 @@
+ 
+ #include "IUnknown.h"
+ #include "Administrator.h"
++#include "Communicator.h"
+ 
+ namespace WPEFramework {
+ namespace ProxyStub {
+     // -------------------------------------------------------------------------------------------
+     // STUB
+     // -------------------------------------------------------------------------------------------
+-    UnknownStub::UnknownStub()
+-    {
+-    }
+-
+-    /* virtual */ UnknownStub::~UnknownStub()
+-    {
+-    }
+-
+     /* virtual */ void UnknownStub::Handle(const uint16_t index,
+         Core::ProxyType<Core::IPCChannel>& channel,
+         Core::ProxyType<RPC::InvokeMessage>& message)
+@@ -102,6 +95,22 @@ namespace ProxyStub {
+     // -------------------------------------------------------------------------------------------
+     // PROXY
+     // -------------------------------------------------------------------------------------------
++    const Core::SocketPort* UnknownProxy::Socket() const
++    {
++        const Core::SocketPort* result = nullptr;
++
++        _adminLock.Lock();
++        if (_channel.IsValid() == true) {
++            const RPC::Communicator::Client* comchannel = dynamic_cast<const RPC::Communicator::Client*>(_channel.operator->());
++            if (comchannel != nullptr) {
++                result = &(comchannel->Source());
++            }
++        }
++        _adminLock.Unlock();
++
++        return (result);
++    }
++
+     static class UnknownInstantiation {
+     public:
+         UnknownInstantiation()
+diff --git a/Source/com/IUnknown.h b/Source/com/IUnknown.h
+index 3a9a0ab6..da15616c 100644
+--- a/Source/com/IUnknown.h
++++ b/Source/com/IUnknown.h
+@@ -39,23 +39,23 @@ namespace ProxyStub {
+     typedef void (*MethodHandler)(Core::ProxyType<Core::IPCChannel>& channel, Core::ProxyType<RPC::InvokeMessage>& message);
+ 
+     class EXTERNAL UnknownStub {
+-    private:
++    public:
++        UnknownStub(UnknownStub&&) = delete;
+         UnknownStub(const UnknownStub&) = delete;
++        UnknownStub& operator=(UnknownStub&&) = delete;
+         UnknownStub& operator=(const UnknownStub&) = delete;
+ 
+-    public:
+-        UnknownStub();
+-        virtual ~UnknownStub();
++        UnknownStub() = default;
++        virtual ~UnknownStub() = default;
+ 
+     public:
+-        inline uint16_t Length() const
+-        {
++        inline uint16_t Length() const {
+             return (3);
+         }
+-	virtual Core::IUnknown* Convert(void* incomingData) const {
++	    virtual Core::IUnknown* Convert(void* incomingData) const {
+             return (reinterpret_cast<Core::IUnknown*>(incomingData));
+         }
+-	virtual uint32_t InterfaceId() const {
++	    virtual uint32_t InterfaceId() const {
+             return (Core::IUnknown::ID);
+         }
+         virtual void Handle(const uint16_t index, Core::ProxyType<Core::IPCChannel>& channel, Core::ProxyType<RPC::InvokeMessage>& message);
+@@ -66,11 +66,12 @@ namespace ProxyStub {
+     public:
+         typedef INTERFACE* CLASS_INTERFACE;
+ 
+-    private:
++    public:
++        UnknownStubType(UnknownStubType<INTERFACE, METHODS>&&) = delete;
+         UnknownStubType(const UnknownStubType<INTERFACE, METHODS>&) = delete;
++        UnknownStubType<INTERFACE, METHODS>& operator=(UnknownStubType<INTERFACE, METHODS>&&) = delete;
+         UnknownStubType<INTERFACE, METHODS>& operator=(const UnknownStubType<INTERFACE, METHODS>&) = delete;
+ 
+-    public:
+         UnknownStubType()
+         {
+             _myHandlerCount = 0;
+@@ -90,7 +91,7 @@ namespace ProxyStub {
+         {
+             return (reinterpret_cast<INTERFACE*>(incomingData));
+         }
+-	virtual uint32_t InterfaceId() const {
++    	virtual uint32_t InterfaceId() const {
+             return (INTERFACE::ID);
+         }
+         virtual void Handle(const uint16_t index, Core::ProxyType<Core::IPCChannel>& channel, Core::ProxyType<RPC::InvokeMessage>& message)
+@@ -124,19 +125,21 @@ namespace ProxyStub {
+     // Inbound and Outbound do require a remote Release on a transaition from 1 -> 0 AddRef.
+     // -------------------------------------------------------------------------------------------
+ 
+-    class UnknownProxy {
+-    private:
+-        UnknownProxy(const UnknownProxy&) = delete;
+-        UnknownProxy& operator=(const UnknownProxy&) = delete;
++    class EXTERNAL UnknownProxy {
+ 
+     private:
+         enum mode : uint8_t {
+             CACHING_ADDREF   = 0x01,
+-            CACHING_RELEASE  = 0x02,
+-            INVALID          = 0x04
++            CACHING_RELEASE  = 0x02
+         };
+ 
+     public:
++        UnknownProxy() = delete;
++        UnknownProxy(UnknownProxy&&) = delete;
++        UnknownProxy(const UnknownProxy&) = delete;
++        UnknownProxy& operator=(UnknownProxy&&) = delete;
++        UnknownProxy& operator=(const UnknownProxy&) = delete;
++
+         UnknownProxy(const Core::ProxyType<Core::IPCChannel>& channel, const Core::instance_id& implementation, const uint32_t interfaceId, const bool outbound, Core::IUnknown& parent)
+             : _adminLock()
+             , _refCount(1)
+@@ -152,26 +155,11 @@ namespace ProxyStub {
+ 
+     public:
+ 	void Invalidate() {
+-		if(_refCount == 0) {
+-			printf("==> Oops something fishy, threadid [%ld] recount is 0 of type %s\n", Core::Thread::ThreadId(),  typeid(_parent).name());
+-			uint8_t counter = 0;
+-			std::list<Core::callstack_info> stackList;
+-			::DumpCallStack(Core::Thread::ThreadId(), stackList);
+-			for (const Core::callstack_info& entry : stackList) {
+-				printf("[%03d] [%p] %.30s %s", counter, entry.address, entry.module.c_str(), entry.function.c_str());
+-				if (entry.line != static_cast<uint32_t>(~0)) {
+-					printf(" [%d]\n", entry.line);
+-				}
+-				else {
+-					printf("\n");
+-				}
+-				counter++;
+-			}
+-		}
+-		fprintf(stderr,"==> parent Id: %s _interfaceId :%d refCount:%d \n",typeid(_parent).name(),_interfaceId,_refCount);
+-		_adminLock.Lock();
+-		_mode |= INVALID;
+-                _adminLock.Unlock();
++        ASSERT(_refCount > 0);
++        fprintf(stderr,"==> parent Id: %s _interfaceId :%d refCount:%d \n",typeid(_parent).name(),_interfaceId,_refCount);
++        _adminLock.Lock();
++        _channel.Release();
++        _adminLock.Unlock();
+         }
+         // -------------------------------------------------------------------------------------------------------------------------------
+         // Proxy/Stub (both) environment calls
+@@ -182,7 +170,7 @@ namespace ProxyStub {
+ 
+             _adminLock.Lock();
+ 
+-            if (_refCount > 0) {
++            if (_refCount > 1) {
+                 if (outbound == false) {
+                     _mode |= CACHING_RELEASE;
+                 }
+@@ -209,46 +197,53 @@ namespace ProxyStub {
+         }
+         uint32_t Release() const {
+             uint32_t result = Core::ERROR_NONE;
+-
+             _adminLock.Lock();
+-	    ASSERT(_refCount > 0);
++            ASSERT(_refCount > 0);
+             _refCount--;
+ 
+-            if (_refCount != 0) {
++            if (_refCount > 1 ) {  // note this proxy is also held in the administrator list for non happy day scenario's so we should already release with refcount one, the UnregisterProxy will remove it from the list
++                _adminLock.Unlock();
++            } 
++            else if( _refCount == 0 ) {
+                 _adminLock.Unlock();
++                result = Core::ERROR_DESTRUCTION_SUCCEEDED;
++                ASSERT(_channel.IsValid() == false);
+             }
+             else {
+-                if ( (_mode & (CACHING_RELEASE|CACHING_ADDREF|INVALID)) == 0) {
++                if ((_channel.IsValid() == true) && ((_mode & (CACHING_RELEASE|CACHING_ADDREF)) == 0)) {
+ 
+                     // We have reached "0", signal the other side..
+                     Core::ProxyType<RPC::InvokeMessage> message(RPC::Administrator::Instance().Message());
+-
+                     message->Parameters().Set(_implementation, _interfaceId, 1);
+-
+-                    // Pass on the number of reference we need to lower, since it is indictaed by the amount of times this proxy had to be created
++                    // Pass on the number of reference we need to lower, since it is indicated by the amount of times this proxy had to be created
+                     message->Parameters().Writer().Number<uint32_t>(_remoteReferences);
+ 
+                     // Just try the destruction for few Seconds...
+-                    result = Invoke(message, RPC::CommunicationTimeOut);
++                    result = _channel->Invoke(message, RPC::CommunicationTimeOut);
+ 
+                     if (result != Core::ERROR_NONE) {
+                         TRACE_L1("Could not remote release the Proxy.");
+-                    } else {
++                        result |= COM_ERROR;
++                    }
++                    else {
+                         // Pass the remote release return value through
+                         result = message->Response().Reader().Number<uint32_t>();
+                     }
+                 }
+-
++                
+                 _adminLock.Unlock();
+-
+                 // Remove our selves from the Administration, we are done..
+-                RPC::Administrator::Instance().UnregisterProxy(*this);
++                if (RPC::Administrator::Instance().UnregisterUnknownProxy(*this) == true ) {
++                    ASSERT(_refCount == 1);
++                    _refCount = 0;
++                    result = Core::ERROR_DESTRUCTION_SUCCEEDED;
++                }
+ 
+-                result = Core::ERROR_DESTRUCTION_SUCCEEDED;
+             }
+ 
+             return (result);
+         }
++        const Core::SocketPort* Socket() const;
+         inline void* RemoteInterface(const uint32_t id) const
+         {
+             void* result = nullptr;
+@@ -257,11 +252,19 @@ namespace ProxyStub {
+ 
+             message->Parameters().Set(_implementation, _interfaceId, 2);
+             parameters.Number<uint32_t>(id);
+-            if (Invoke(message, RPC::CommunicationTimeOut) == Core::ERROR_NONE) {
++
++            _adminLock.Lock();
++
++            if ((_channel.IsValid() == false) || (_channel->Invoke(message, RPC::CommunicationTimeOut) != Core::ERROR_NONE)) {
++                _adminLock.Unlock();
++            }
++            else {
+                 RPC::Data::Frame::Reader response(message->Response().Reader());
+                 Core::instance_id impl = response.Number<Core::instance_id>();
+                 // From what is returned, we need to create a proxy
+                 RPC::Administrator::Instance().ProxyInstance(_channel, impl, true, id, result);
++
++                _adminLock.Unlock();
+             }
+             return (result);
+         }
+@@ -269,10 +272,25 @@ namespace ProxyStub {
+         {
+             return (&_parent);
+         }
+-        const Core::ProxyType<Core::IPCChannel>& Channel() const
++        uintptr_t LinkId() const
+         {
+-            return (_channel);
++            Core::SafeSyncType<Core::CriticalSection> lock(_adminLock);
++            return (_channel.IsValid() ? _channel->LinkId() : 0);
+         }
++
++        void* Interface(const Core::instance_id& implementation, const uint32_t id) const
++        {
++            void* result = nullptr;
++
++            _adminLock.Lock();
++
++            if (_channel.IsValid() == true) {
++                RPC::Administrator::Instance().ProxyInstance(_channel, implementation, true, id, result);
++            }
++            _adminLock.Unlock();
++
++            return (result);
++         }
+         inline uint32_t InterfaceId() const
+         {
+             return (_interfaceId);
+@@ -314,6 +332,7 @@ namespace ProxyStub {
+                 uint32_t id = reader.Number<uint32_t>();
+                 RPC::Data::Output::mode how = reader.Number<RPC::Data::Output::mode>();
+ 
++                _adminLock.Lock();
+                 if (how == RPC::Data::Output::mode::CACHED_ADDREF) {
+                     // Just AddRef this implementation
+                     RPC::Administrator::Instance().AddRef(_channel, impl, id);
+@@ -325,6 +344,8 @@ namespace ProxyStub {
+                     // No clue what tp do now......
+                     ASSERT(false);
+                 }
++
++                _adminLock.Unlock();
+             }
+         }
+ 
+@@ -356,7 +377,7 @@ namespace ProxyStub {
+                 // We completed the first cycle. Clear Pending, if it was active..
+                 _mode ^= CACHING_ADDREF;
+ 
+-                if (_refCount >= 1) {
++                if (_refCount > 1) {
+                     response.AddImplementation(_implementation, _interfaceId, RPC::Data::Output::mode::CACHED_ADDREF);
+                 }
+             }
+@@ -365,14 +386,14 @@ namespace ProxyStub {
+                 // We completed the current cycle. Clear the CACHING_RELEASE, if it was active..
+                 _mode ^= CACHING_RELEASE;
+ 
+-                if (_refCount == 0) {
++                if (result == Core::ERROR_DESTRUCTION_SUCCEEDED) {
+                     response.AddImplementation(_implementation, _interfaceId, RPC::Data::Output::mode::CACHED_RELEASE);
+                 }
+             }
+ 
+             _adminLock.Unlock();
+ 
+-            if (result != Core::ERROR_NONE) {
++            if (result == Core::ERROR_DESTRUCTION_SUCCEEDED) {
+                 delete &_parent;
+             }
+         }
+@@ -426,9 +447,7 @@ POP_WARNING()
+         }
+         inline void* Interface(const Core::instance_id& implementation, const uint32_t id) const
+         {
+-            void* result = nullptr;
+-            RPC::Administrator::Instance().ProxyInstance(_unknown.Channel(),implementation,true,id,result);
+-            return (result);
++            return (_unknown.Interface(implementation, id));
+         }
+         inline void Complete(RPC::Data::Frame::Reader& reader) const
+         {
+@@ -447,7 +466,7 @@ POP_WARNING()
+             uint32_t result = _unknown.Release();
+ 
+             if (result != Core::ERROR_NONE) {
+-		fprintf(stderr,"==> %s deleted, threadid [%ld]\n", typeid(this).name(), Core::Thread::ThreadId());
++                fprintf(stderr,"==> %s deleted, threadid [%ld]\n", typeid(this).name(), Core::Thread::ThreadId());
+                 delete (this);
+             }
+ 
+diff --git a/Source/core/IPCConnector.h b/Source/core/IPCConnector.h
+index df7d7070..b27cc54d 100644
+--- a/Source/core/IPCConnector.h
++++ b/Source/core/IPCConnector.h
+@@ -707,6 +707,9 @@ POP_WARNING()
+         virtual ~IPCChannel() = default;
+ 
+     public:
++        uintptr_t LinkId() const {
++            return (reinterpret_cast<uintptr_t>(this));
++        }
+         inline void Register(const uint32_t id, const ProxyType<IIPCServer>& handler)
+         {
+             _administration.Register(id, handler);
+diff --git a/Source/core/Portability.h b/Source/core/Portability.h
+index 4dac78c9..ddf15ac5 100644
+--- a/Source/core/Portability.h
++++ b/Source/core/Portability.h
+@@ -796,6 +796,7 @@ namespace Core {
+         static constexpr std::memory_order memory_order_seq_cst = std::memory_order::memory_order_seq_cst;
+     #endif
+     }
++#define COM_ERROR (0x80000000)
+ 
+     #define ERROR_CODES \
+         ERROR_CODE(ERROR_NONE, 0) \
